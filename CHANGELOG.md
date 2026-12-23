@@ -54,8 +54,7 @@ tracks what has been built, and the bugs found by actually installing it.
 | UEFI install, base role (Proxmox VM) | works |
 | Legacy BIOS install, base role (Proxmox VM) | works |
 | Server role: Docker, sshd, firewall, Tailscale | works |
-| Desktop role: Hyprland + Waybar on a VirGL display | works when launched by hand |
-| Desktop role via the SDDM login | not yet confirmed |
+| Desktop role: Hyprland + Waybar on a VirGL display | works, including after a reboot through the SDDM login |
 | `lite` (XFCE) role | not yet tested |
 | Packaged install path / live ISO build | not yet tested (needs an Arch host) |
 | Real hardware | not yet tested |
