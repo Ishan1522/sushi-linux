@@ -12,9 +12,10 @@ need_root() {
 }
 
 # Enable a unit; also start it when systemd is actually running
-# (i.e. not inside the installer's arch-chroot).
+# (i.e. not inside the installer's arch-chroot, where the live ISO's systemd
+# is visible but isn't ours).
 svc_enable() {
-    if [ -d /run/systemd/system ]; then
+    if [ -d /run/systemd/system ] && ! systemd-detect-virt --chroot --quiet; then
         systemctl enable --now "$@"
     else
         systemctl enable "$@"

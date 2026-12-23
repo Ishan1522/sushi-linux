@@ -68,7 +68,7 @@ main() {
         install_tools
         setup_dotfiles
     fi
-    if [ -d /run/systemd/system ]; then machine_info; fi
+    if [ -d /run/systemd/system ] && ! systemd-detect-virt --chroot --quiet; then machine_info; fi
     echo "✓ base provision complete"
 }
 
