@@ -1,4 +1,5 @@
-/* Sushi Linux Waybar: nori green, rice white, salmon accents */
+/* Sushi Linux Waybar: a floating bar of rounded pills.
+   nori #0b1611 · rice #e6ebe6 · salmon #ff8c69 */
 * {
   font-family: "JetBrainsMono Nerd Font", "Noto Sans", "Noto Color Emoji", sans-serif;
   font-size: 13px;
@@ -8,56 +9,74 @@
 }
 
 window#waybar {
-  background: rgba(13, 31, 23, 0.92);
-  color: #e8e8e8;
-  border-bottom: 2px solid #ff8c69;
-}
-
-#workspaces button {
-  padding: 0 9px;
-  margin: 4px 2px;
-  color: #8fbf9f;
   background: transparent;
-  border-radius: 6px;
+  color: #e6ebe6;
 }
 
-#workspaces button:hover {
-  background: rgba(255, 140, 105, 0.25);
-  color: #e8e8e8;
-}
-
-#workspaces button.active {
-  background: #ff8c69;
-  color: #0d1f17;
-  font-weight: bold;
-}
-
-#window {
-  color: #8fbf9f;
-  padding: 0 10px;
-}
-
-#clock {
-  color: #ff8c69;
-  font-weight: bold;
-}
-
+/* every module is a pill */
 #custom-sushi,
+#workspaces,
+#window,
+#clock,
 #pulseaudio,
 #network,
 #cpu,
 #memory,
 #battery,
 #tray {
-  padding: 0 10px;
-  margin: 4px 2px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(11, 22, 17, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  padding: 0 14px;
+  margin: 0 2px;
 }
 
 #custom-sushi {
-  background: transparent;
+  padding: 0 12px;
   font-size: 16px;
+}
+
+#workspaces {
+  padding: 0 6px;
+}
+
+#workspaces button {
+  padding: 0 8px;
+  margin: 5px 2px;
+  color: #6f8a7b;
+  background: transparent;
+  border-radius: 8px;
+}
+
+#workspaces button.empty {
+  color: #3d5247;
+}
+
+#workspaces button:hover {
+  background: rgba(255, 140, 105, 0.18);
+  color: #e6ebe6;
+}
+
+#workspaces button.active {
+  background: #ff8c69;
+  color: #0b1611;
+  font-weight: bold;
+}
+
+#window {
+  color: #8fbf9f;
+}
+
+#window:empty {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+#clock {
+  color: #e6ebe6;
+  font-weight: bold;
 }
 
 #battery.warning { color: #f0c674; }
@@ -66,6 +85,7 @@ window#waybar {
 #pulseaudio.muted { color: #ff5f5f; }
 
 tooltip {
-  background: #0d1f17;
+  background: #0b1611;
   border: 1px solid #ff8c69;
+  border-radius: 10px;
 }

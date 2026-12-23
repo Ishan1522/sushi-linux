@@ -55,6 +55,7 @@ package() {
     cp -r "$SUSHI_SRC/base/etc" "$share/base/etc"
     cp -r "$SUSHI_SRC/base/dotfiles" "$share/base/dotfiles"
     cp -r "$SUSHI_SRC/desktop/dotfiles" "$share/desktop/dotfiles"
+    cp -r "$SUSHI_SRC/desktop/wallpapers" "$share/desktop/wallpapers"
     cp -r "$SUSHI_SRC/server/etc" "$share/server/etc"
 
     install -Dm644 "$SUSHI_SRC/base/etc/zram-generator.conf" "$pkgdir/etc/systemd/zram-generator.conf"

@@ -50,6 +50,18 @@ hw_recommend; expect lite "2 GB RAM even with a modern GPU" "$REC_ROLE"
 hw_gpu_best() { echo "nvidia 10de 1c03"; }; hw_ram_mb() { echo 16000; }
 hw_recommend; expect desktop "NVIDIA with 16 GB" "$REC_ROLE"
 
+echo "Effects tier:"
+hw_ram_mb() { echo 16000; }; hw_gpu_best() { echo "modern 8086 1912"; }
+expect full  "modern GPU, 16 GB" "$(hw_perf_tier)"
+hw_gpu_best() { echo "nvidia 10de 1c03"; }
+expect full  "NVIDIA, 16 GB" "$(hw_perf_tier)"
+hw_ram_mb() { echo 4000; }; hw_gpu_best() { echo "modern 8086 1912"; }
+expect light "modern GPU but only 4 GB" "$(hw_perf_tier)"
+hw_ram_mb() { echo 16000; }; hw_gpu_best() { echo "virtual 1234 1111"; }
+expect light "virtual GPU" "$(hw_perf_tier)"
+hw_gpu_best() { echo "old 8086 0126"; }
+expect light "old GPU" "$(hw_perf_tier)"
+
 echo "Smoke test (live detection on this machine):"
 unset -f hw_ram_mb hw_gpu_best
 source lib/hw.sh

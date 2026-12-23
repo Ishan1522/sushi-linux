@@ -24,6 +24,7 @@ sushi — manage this Sushi Linux machine
 
   sushi info              show machine info
   sushi doctor            check this machine against its hardware and suggest fixes
+  sushi effects [level]   show or set desktop effects: full | light | auto
   sushi apply <role>      provision a role ($(roles | tr '\n' ' '))
   sushi update            update all packages (pacman -Syu)
   sushi self-update       pull the latest Sushi Linux scripts and re-run base
@@ -88,12 +89,36 @@ cmd_doctor() {
     if [ "$problems" -eq 0 ]; then echo "All good."; else echo "$problems thing(s) worth a look."; fi
 }
 
+cmd_effects() {
+    local mode="${1:-}" current
+    current="$(cat /etc/sushi/perf 2>/dev/null || echo 'not set (light)')"
+    case "$mode" in
+        "")
+            echo "effects: $current   (this hardware suggests: $(hw_perf_tier))"
+            echo "change with: sushi effects full | light | auto"
+            return 0
+            ;;
+        auto) mode="$(hw_perf_tier)" ;;
+        full|light) ;;
+        *) die "usage: sushi effects [full|light|auto]" ;;
+    esac
+    as_root install -dm755 /etc/sushi
+    echo "$mode" | as_root tee /etc/sushi/perf >/dev/null
+    echo "effects set to: $mode"
+    if command -v hyprctl >/dev/null 2>&1 && hyprctl reload >/dev/null 2>&1; then
+        echo "Hyprland reloaded."
+    else
+        echo "Log out and back in (or run: hyprctl reload) to apply."
+    fi
+}
+
 cmd="${1:-help}"
 [ $# -gt 0 ] && shift
 
 case "$cmd" in
     info) machine_info ;;
     doctor) cmd_doctor ;;
+    effects) cmd_effects "$@" ;;
     apply)
         role="${1:-}"
         [ -n "$role" ] || { usage; exit 2; }

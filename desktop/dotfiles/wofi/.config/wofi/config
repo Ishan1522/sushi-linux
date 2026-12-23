@@ -1,0 +1,11 @@
+show=drun
+prompt=Search
+width=520
+height=400
+location=center
+allow_images=true
+image_size=28
+no_actions=true
+insensitive=true
+hide_scroll=true
+gtk_dark=true

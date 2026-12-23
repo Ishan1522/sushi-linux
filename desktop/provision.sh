@@ -2,6 +2,8 @@
 set -euo pipefail
 # shellcheck source=../lib/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
+# shellcheck source=../lib/hw.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/hw.sh"
 need_root
 
 DESKTOP="$SUSHI_ROOT/desktop"
@@ -31,7 +33,18 @@ install_gpu_drivers() {
 
 setup_dotfiles() {
     log "linking desktop dotfiles"
-    stow_as_user "$DESKTOP/dotfiles" hypr mako waybar
+    stow_as_user "$DESKTOP/dotfiles" hypr mako waybar kitty wofi
+}
+
+setup_look() {
+    log "installing the wallpaper and choosing an effects level"
+    install -Dm644 "$DESKTOP/wallpapers/sushi.png" /usr/share/backgrounds/sushi/sushi.png
+    install -dm755 /etc/sushi
+    # first run only: never override a level the user chose with `sushi effects`
+    if [ ! -f /etc/sushi/perf ]; then
+        hw_perf_tier > /etc/sushi/perf
+    fi
+    log "effects level: $(cat /etc/sushi/perf)  (change with: sushi effects full|light)"
 }
 
 setup_session() {
@@ -49,6 +62,7 @@ main() {
     install_packages
     install_gpu_drivers
     if packaged; then log "dotfiles come from /etc/skel (sushi-desktop)"; else setup_dotfiles; fi
+    setup_look
     setup_session
     enable_sddm
     echo "✓ desktop role complete — reboot to reach the SDDM login screen"

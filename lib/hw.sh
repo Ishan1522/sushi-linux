@@ -238,6 +238,17 @@ hw_extra_services() {
     if hw_is_vm && hw_has_serial_console; then echo serial-getty@ttyS0; fi
 }
 
+# full | light: how much eye candy (blur, shadows, animations) the hardware can afford.
+hw_perf_tier() {
+    local c ram
+    c="$(hw_gpu_best | awk '{print $1}')"
+    ram="$(hw_ram_mb)"
+    case "$c" in
+        modern|nvidia) if [ "$ram" -ge 6000 ]; then echo full; else echo light; fi ;;
+        *) echo light ;;
+    esac
+}
+
 hw_summary() {
     local ram_mb net=ethernet
     ram_mb="$(hw_ram_mb)"

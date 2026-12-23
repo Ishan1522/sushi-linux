@@ -27,3 +27,5 @@ ttf-jetbrains-mono-nerd
 firefox
 thunar
 adwaita-cursors
+swaybg
+adwaita-icon-theme

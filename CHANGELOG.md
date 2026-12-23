@@ -20,7 +20,12 @@ tracks what has been built, and the bugs found by actually installing it.
   one is available and falls back to the provisioning scripts.
 - **Live ISO** (`iso/`): archiso profile with the repo bundled (not yet built on an Arch host).
 - **Look**: Sushi branding (`os-release`, issue, motd), themed GRUB, a maki-roll boot
-  animation (`sushi.c`), a Waybar theme, zsh config and fastfetch logo.
+  animation (`sushi.c`), zsh config and fastfetch logo. One palette (nori / rice / salmon)
+  across a floating Waybar with icons, kitty, the wofi launcher, mako notifications and a
+  generated wallpaper (`tools/make-wallpaper.py`).
+- **Effects tiers**: blur, shadows and animations are on only when the hardware can afford
+  them (`full`), and off on old or virtual GPUs (`light`). `sushi effects full|light|auto`
+  overrides it.
 - **Tests / CI**: `make check` (shell syntax, package-list sync, hardware tests), GitHub Actions.
 
 ### Fixed (found while testing on a Proxmox VM)
