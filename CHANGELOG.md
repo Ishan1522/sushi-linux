@@ -64,7 +64,8 @@ tracks what has been built, and the bugs found by actually installing it.
 | UEFI install, base role (Proxmox VM) | works |
 | Legacy BIOS install, base role (Proxmox VM) | works |
 | Server role: Docker, sshd, firewall, Tailscale | works |
-| Desktop role: Hyprland + Waybar on a VirGL display | works, including after a reboot through the SDDM login |
+| `hyprland` role: Hyprland + Waybar on a VirGL display | works, including after a reboot through the SDDM login |
+| `desktop` role (KDE Plasma) on a VirGL display | works: Sushi SDDM theme, themed taskbar, wallpaper picker, Firefox, VS Code, Discover, power menu |
 | `lite` (XFCE) role | not yet tested |
 | Packaged install path / live ISO build | not yet tested (needs an Arch host) |
 | Real hardware | not yet tested |
