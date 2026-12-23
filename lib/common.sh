@@ -83,3 +83,6 @@ machine_info() {
     fi
     echo "======================================"
 }
+
+# True when the sushi-* packages already provided branding, the CLI and dotfiles.
+packaged() { [ "${SUSHI_PACKAGED:-0}" = 1 ]; }

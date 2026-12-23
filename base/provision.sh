@@ -51,9 +51,13 @@ setup_dotfiles() {
 main() {
     install_packages
     enable_services
-    apply_branding
-    install_tools
-    setup_dotfiles
+    if packaged; then
+        log "sushi-base package already provides branding, CLI and dotfiles"
+    else
+        apply_branding
+        install_tools
+        setup_dotfiles
+    fi
     if [ -d /run/systemd/system ]; then machine_info; fi
     echo "✓ base provision complete"
 }

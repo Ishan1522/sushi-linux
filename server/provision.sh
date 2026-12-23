@@ -19,8 +19,12 @@ setup_ssh() {
 
 setup_firewall() {
     log "installing firewall (default-deny inbound; SSH + Tailscale allowed)"
-    install -Dm644 "$SERVER/etc/nftables-sushi.conf" /etc/nftables.conf
-    svc_enable nftables
+    if packaged; then
+        svc_enable sushi-firewall   # unit + rules shipped by sushi-server
+    else
+        install -Dm644 "$SERVER/etc/nftables-sushi.conf" /etc/nftables.conf
+        svc_enable nftables
+    fi
 }
 
 setup_docker() {

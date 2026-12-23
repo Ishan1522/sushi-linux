@@ -8,6 +8,9 @@
 #   SUSHI_DISK=/dev/sda  SUSHI_HOSTNAME=sushi  SUSHI_TIMEZONE=America/Detroit
 #   SUSHI_USER=ishan     SUSHI_ROLE=base|desktop|lite|server
 #   SUSHI_PASSWORD=...   SUSHI_YES=1   (skip the "type the disk path" confirmation)
+#   SUSHI_REPO_URL=...   pacman repo to install the sushi-* packages from
+#                        (default: ./repo if it exists — see `make packages`;
+#                         otherwise falls back to the provisioning scripts)
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -17,6 +20,7 @@ TARGET_HOSTNAME="${SUSHI_HOSTNAME:-}"
 TIMEZONE="${SUSHI_TIMEZONE:-}"
 USER_NAME="${SUSHI_USER:-}"
 ROLE="${SUSHI_ROLE:-}"
+PACKAGED=0
 USER_PASSWORD="${SUSHI_PASSWORD:-}"
 
 die() { echo "✗ $*" >&2; exit 1; }
@@ -188,12 +192,39 @@ install_repo() {
     cp -a "$REPO_DIR" /mnt/opt/sushi-linux
 }
 
+# Decide where sushi-* packages come from. Sets REPO_SERVER (empty = use scripts only).
+choose_repo() {
+    REPO_SERVER=""
+    if [ -n "${SUSHI_REPO_URL:-}" ]; then
+        REPO_SERVER="$SUSHI_REPO_URL"
+    elif [ -f "$REPO_DIR/repo/sushi.db.tar.zst" ]; then
+        # repo/ was copied along with the rest of the tree by install_repo
+        REPO_SERVER="file:///opt/sushi-linux/repo"
+    fi
+}
+
+install_sushi_packages() {
+    choose_repo
+    if [ -z "$REPO_SERVER" ]; then
+        echo "  (no Sushi package repo found; using provisioning scripts only)"
+        return 0
+    fi
+    step "installing Sushi packages from $REPO_SERVER"
+    # [sushi] goes ABOVE [core] so our packages win on conflicts
+    sed -i "/^\[core\]/i [sushi]\nSigLevel = Optional TrustAll\nServer = $REPO_SERVER\n" /mnt/etc/pacman.conf
+    local pkgs=(sushi-base)
+    [ "$ROLE" != base ] && pkgs+=("sushi-$ROLE")
+    arch-chroot /mnt pacman -Sy --noconfirm --needed "${pkgs[@]}"
+    PACKAGED=1
+}
+
 provision() {
+    # PACKAGED=1 tells the scripts the packages already did branding, the CLI and dotfiles
     step "provisioning: base"
-    arch-chroot /mnt env SUSHI_USER="$USER_NAME" /opt/sushi-linux/base/provision.sh
+    arch-chroot /mnt env SUSHI_USER="$USER_NAME" SUSHI_PACKAGED="$PACKAGED" /opt/sushi-linux/base/provision.sh
     if [ "$ROLE" != base ]; then
         step "provisioning: $ROLE"
-        arch-chroot /mnt env SUSHI_USER="$USER_NAME" "/opt/sushi-linux/$ROLE/provision.sh"
+        arch-chroot /mnt env SUSHI_USER="$USER_NAME" SUSHI_PACKAGED="$PACKAGED" "/opt/sushi-linux/$ROLE/provision.sh"
     fi
 }
 
@@ -225,8 +256,9 @@ main() {
     partition_disk
     format_and_mount
     run_pacstrap
-    configure_system
     install_repo
+    install_sushi_packages   # before configure_system, so the new user gets /etc/skel
+    configure_system
     provision
     install_bootloader
     cleanup

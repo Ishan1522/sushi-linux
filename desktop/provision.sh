@@ -42,7 +42,7 @@ enable_sddm() {
 main() {
     install_packages
     install_gpu_drivers
-    setup_dotfiles
+    if packaged; then log "dotfiles come from /etc/skel (sushi-desktop)"; else setup_dotfiles; fi
     enable_sddm
     echo "✓ desktop role complete — reboot to reach the SDDM login screen"
     echo "  Hyprland needs a GPU with OpenGL ES 3.0. If it won't start on this"
