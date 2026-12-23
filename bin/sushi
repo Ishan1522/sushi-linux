@@ -46,7 +46,8 @@ case "$cmd" in
         ;;
     update) as_root pacman -Syu ;;
     self-update)
-        git -C "$SUSHI_HOME" pull --ff-only
+        # /opt/sushi-linux is root-owned; git also needs safe.directory when root pulls it
+        as_root git -c safe.directory="$SUSHI_HOME" -C "$SUSHI_HOME" pull --ff-only
         as_root env SUSHI_USER="${SUDO_USER:-$USER}" "$SUSHI_HOME/base/provision.sh"
         ;;
     splash)
