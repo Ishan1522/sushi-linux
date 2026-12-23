@@ -1,0 +1,4 @@
+# extra packages on top of archiso's releng profile
+git
+parted
+neovim

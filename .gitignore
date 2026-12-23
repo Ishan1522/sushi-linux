@@ -1,2 +1,4 @@
 sushi
 *.o
+out/
+iso/work/

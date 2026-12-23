@@ -1,0 +1,53 @@
+#!/bin/bash
+# Build the Sushi Linux live ISO. Run as root on an Arch host with `archiso` installed.
+#   sudo iso/build.sh        → out/sushi-linux-<date>-x86_64.iso
+set -euo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+RELENG=/usr/share/archiso/configs/releng
+WORK="${WORK:-$REPO/iso/work}"
+OUT="${OUT:-$REPO/out}"
+
+[ "$(id -u)" -eq 0 ] || { echo "run as root" >&2; exit 1; }
+[ -d "$RELENG" ] || { echo "archiso not installed (pacman -S archiso)" >&2; exit 1; }
+
+rm -rf "$WORK"
+mkdir -p "$WORK" "$OUT"
+cp -r "$RELENG" "$WORK/profile"
+P="$WORK/profile"
+
+# identity
+sed -i \
+    -e 's/^iso_name=.*/iso_name="sushi-linux"/' \
+    -e 's/^iso_label=.*/iso_label="SUSHI_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"/' \
+    -e 's/^iso_publisher=.*/iso_publisher="Sushi Linux <https:\/\/github.com\/Ishan1522\/sushi-linux>"/' \
+    -e 's/^iso_application=.*/iso_application="Sushi Linux Live\/Installer"/' \
+    "$P/profiledef.sh"
+
+# packages
+grep -vE '^[[:space:]]*(#|$)' "$REPO/iso/packages.extra" >> "$P/packages.x86_64"
+
+# overlay (motd, sushi-install wrapper), keeping releng's own .zlogin hooks
+cp -r "$REPO/iso/overlay/airootfs/." "$P/airootfs/"
+cat "$P/airootfs/root/.zlogin.sushi" >> "$P/airootfs/root/.zlogin"
+rm "$P/airootfs/root/.zlogin.sushi"
+
+# ship the repo itself so the installer works offline from the ISO
+mkdir -p "$P/airootfs/opt"
+rsync -a --exclude .git --exclude iso/work --exclude out --exclude sushi "$REPO/" "$P/airootfs/opt/sushi-linux/"
+
+# prebuilt boot animation
+if command -v cc >/dev/null; then
+    cc -O2 -o "$P/airootfs/usr/local/bin/sushi-splash" "$REPO/sushi.c" -lm
+else
+    echo "warning: no C compiler; ISO will have no sushi-splash" >&2
+fi
+
+# executable bits for our files
+sed -i '/^file_permissions=(/a\
+  ["/usr/local/bin/sushi-install"]="0:0:755"\
+  ["/usr/local/bin/sushi-splash"]="0:0:755"\
+  ["/opt/sushi-linux/install.sh"]="0:0:755"' "$P/profiledef.sh"
+
+mkarchiso -v -w "$WORK/tmp" -o "$OUT" "$P"
+echo "✓ ISO written to $OUT"
