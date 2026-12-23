@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs once per user, at the first Plasma login: wallpaper, pinned apps, folders, effects level.
-marker="${XDG_CONFIG_HOME:-$HOME/.config}/sushi/first-login-done"
+marker="${XDG_CONFIG_HOME:-$HOME/.config}/sushi/first-login-v2-done"
 [ -e "$marker" ] && exit 0
 
 # wait for the desktop shell to be on the session bus
@@ -11,6 +11,11 @@ done
 sleep 3
 
 xdg-user-dirs-update 2>/dev/null || true
+
+# Plasma's own first-run defaults (Breeze Light) override /etc/xdg, so set the theme explicitly
+plasma-apply-colorscheme Sushi >/dev/null 2>&1 || true
+kwriteconfig6 --file kdeglobals --group Icons --key Theme Papirus-Dark 2>/dev/null || true
+plasma-apply-desktoptheme breeze-dark >/dev/null 2>&1 || true
 plasma-apply-wallpaperimage /usr/share/wallpapers/Sushi >/dev/null 2>&1 || true
 
 # pin the everyday apps to the taskbar

@@ -22,7 +22,7 @@ tracks what has been built, and the bugs found by actually installing it.
 - **Look**: Sushi branding (`os-release`, issue, motd), themed GRUB, a maki-roll boot
   animation (`sushi.c`), zsh config and fastfetch logo. One palette (nori / rice / salmon)
   across a floating Waybar with icons, kitty, the wofi launcher, mako notifications and a
-  generated wallpaper (`tools/make-wallpaper.py`), and a matching SDDM login theme (`desktop/sddm-theme`, plain QtQuick,
+  generated gradient wallpapers (`tools/make-wallpaper.py`), and a matching SDDM login theme (`desktop/sddm-theme`, plain QtQuick,
   also used by the lite role).
 - **Roles**: `desktop` is now **KDE Plasma** (taskbar, start menu, Settings, wallpaper picker,
   Wi-Fi/Bluetooth/volume applets, Discover app store with Flathub, Firefox, VS Code, Dolphin,

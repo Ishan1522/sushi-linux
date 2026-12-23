@@ -1,76 +1,60 @@
 #!/usr/bin/env python3
-"""Generate the Sushi Linux wallpapers: a soft, low-contrast maki cross-section.
+"""Generate the Sushi Linux wallpapers: soft abstract gradient glows with fine grain.
 
     pip install pillow && tools/make-wallpaper.py assets/wallpapers
 """
-import math
+import os
+import random
 import sys
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 W, H = 2560, 1440
-# name -> (dark edge, lighter centre, ring colour, accent). "sushi" is the default.
+# name -> (dark edge, lighter base, accent glow, second glow). "sushi" is the default.
 PALETTES = {
-    "sushi": ((7, 15, 11),  (16, 38, 28), (214, 226, 214), (255, 140, 105)),
-    "tuna":  ((16, 7, 10),  (46, 17, 26), (232, 214, 218), (255, 112, 122)),
-    "wasabi": ((8, 14, 6),  (26, 42, 16), (218, 230, 205), (176, 224, 96)),
-    "ocean": ((5, 11, 18),  (13, 33, 50), (210, 224, 232), (110, 200, 232)),
+    "sushi":  ((6, 13, 10),  (18, 44, 33), (50, 190, 140), (255, 110, 110)),
+    "tuna":   ((14, 6, 9),   (42, 15, 24), (255, 112, 122), (150, 70, 200)),
+    "wasabi": ((7, 13, 6),   (22, 40, 15), (176, 224, 96),  (60, 170, 130)),
+    "ocean":  ((5, 10, 17),  (12, 30, 47), (110, 200, 232), (120, 96, 224)),
 }
 
 
-def radial_background(NORI_DARK, NORI_MID):
-    """Dark green vignette, lighter toward the upper left."""
-    img = Image.new("RGB", (W, H), NORI_DARK)
-    px = img.load()
-    cx, cy = W * 0.30, H * 0.35
-    maxd = math.hypot(W, H) * 0.75
-    for y in range(0, H):
-        for x in range(0, W):
-            t = min(1.0, math.hypot(x - cx, y - cy) / maxd)
-            t = t * t
-            px[x, y] = tuple(int(NORI_MID[i] * (1 - t) + NORI_DARK[i] * t) for i in range(3))
-    return img
-
-
-def circle(draw, cx, cy, r, fill):
-    draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=fill)
-
-
-def ring(draw, cx, cy, r, width, color):
-    draw.ellipse((cx - r, cy - r, cx + r, cy + r), outline=color, width=width)
+def lerp(a, b, t):
+    return tuple(int(a[i] * (1 - t) + b[i] * t) for i in range(3))
 
 
 def render(out, palette):
-    NORI_DARK, NORI_MID, RICE, SALMON = palette
-    bg = radial_background(NORI_DARK, NORI_MID)
+    dark, base, glow1, glow2 = palette
+    sw, sh = W // 4, H // 4                      # paint small, scale up: smooth and fast
+    img = Image.new("RGB", (sw, sh))
+    px = img.load()
+    for y in range(sh):                          # diagonal gradient dark -> base -> dark
+        for x in range(sw):
+            t = (x / sw * 0.5 + (1 - y / sh) * 0.5)      # 0 bottom-left .. 1 top-right
+            px[x, y] = lerp(dark, base, t * t * (3 - 2 * t))
 
-    # Maki cross-section as thin line-art rings (nori / rice / filling), off-centre right.
-    # Outlines only: it reads as a design motif, and never fights icons or text.
-    cx, cy, R = int(W * 0.74), int(H * 0.54), 470
-    lines = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    d = ImageDraw.Draw(lines)
-    ring(d, cx, cy, R, 4, RICE + (64,))                         # nori wall
-    ring(d, cx, cy, int(R * 0.93), 2, RICE + (30,))             # rice edge
-    ring(d, cx, cy, int(R * 0.62), 2, RICE + (22,))
-    ring(d, cx, cy, int(R * 0.30), 5, SALMON + (120,))          # filling
-    circle(d, cx, cy, int(R * 0.11), SALMON + (150,))           # filling core
-    lines = lines.filter(ImageFilter.GaussianBlur(1.1))
+    def blob(cx, cy, rx, ry, color, alpha, blur):
+        # additive light, so glows stay luminous instead of going muddy over the dark base
+        k = alpha / 255.0
+        layer = Image.new("RGB", (sw, sh), (0, 0, 0))
+        ImageDraw.Draw(layer).ellipse((cx - rx, cy - ry, cx + rx, cy + ry),
+                                      fill=tuple(int(c * k) for c in color))
+        return layer.filter(ImageFilter.GaussianBlur(blur))
 
-    # a wide, soft salmon glow behind it
-    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    g = ImageDraw.Draw(glow)
-    circle(g, cx, cy, int(R * 0.9), SALMON + (46,))
-    glow = glow.filter(ImageFilter.GaussianBlur(190))
+    img = ImageChops.add(img, blob(sw * 0.78, sh * 0.30, sw * 0.24, sh * 0.34, glow1, 100, sw * 0.20))
+    img = ImageChops.add(img, blob(sw * 0.55, sh * 0.95, sw * 0.38, sh * 0.20, glow2, 72, sw * 0.22))
+    img = ImageChops.add(img, blob(sw * 0.10, sh * 0.12, sw * 0.20, sh * 0.26, glow2, 40, sw * 0.22))
+    img = img.resize((W, H), Image.BICUBIC)
 
-    img = bg.convert("RGBA")
-    img = Image.alpha_composite(img, glow)
-    img = Image.alpha_composite(img, lines).convert("RGB")
+    # fine grain hides banding on dark gradients
+    random.seed(7)
+    noise = Image.effect_noise((W, H), 14).convert("RGB")
+    img = Image.blend(img, ImageChops.add(img, noise, scale=2, offset=-64), 0.35)
     img.save(out, optimize=True)
     print(f"wrote {out} ({W}x{H})")
 
 
 def main(outdir):
-    import os
     os.makedirs(outdir, exist_ok=True)
     for name, palette in PALETTES.items():
         render(os.path.join(outdir, name + ".png"), palette)
