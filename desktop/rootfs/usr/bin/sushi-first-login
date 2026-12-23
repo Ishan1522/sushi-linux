@@ -1,0 +1,36 @@
+#!/bin/bash
+# Runs once per user, at the first Plasma login: wallpaper, pinned apps, folders, effects level.
+marker="${XDG_CONFIG_HOME:-$HOME/.config}/sushi/first-login-done"
+[ -e "$marker" ] && exit 0
+
+# wait for the desktop shell to be on the session bus
+for _ in $(seq 60); do
+    busctl --user list 2>/dev/null | grep -q org.kde.plasmashell && break
+    sleep 1
+done
+sleep 3
+
+xdg-user-dirs-update 2>/dev/null || true
+plasma-apply-wallpaperimage /usr/share/wallpapers/Sushi >/dev/null 2>&1 || true
+
+# pin the everyday apps to the taskbar
+busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s '
+for (const p of panels()) {
+  for (const w of p.widgets()) {
+    if (w.type == "org.kde.plasma.icontasks" || w.type == "org.kde.plasma.taskmanager") {
+      w.currentConfigGroup = ["General"];
+      w.writeConfig("launchers", [
+        "applications:firefox.desktop",
+        "applications:org.kde.dolphin.desktop",
+        "applications:org.kde.konsole.desktop",
+        "applications:code-oss.desktop",
+        "applications:org.kde.discover.desktop",
+        "applications:systemsettings.desktop"
+      ]);
+    }
+  }
+}' >/dev/null 2>&1 || true
+
+sushi effects --apply >/dev/null 2>&1 || true
+
+mkdir -p "$(dirname "$marker")" && touch "$marker"

@@ -124,6 +124,39 @@ set_default_cursor() {
     printf '[Theme]\nCursorTheme=Adwaita\n' > /etc/sddm.conf.d/10-sushi-cursor.conf
 }
 
+# GPU userspace drivers for whatever GPU is present (Intel / AMD; NVIDIA uses nouveau via mesa)
+install_gpu_drivers() {
+    command -v lspci >/dev/null 2>&1 || { warn "lspci missing; skipping GPU driver detection"; return 0; }
+    local gpu pkgs=()
+    gpu="$(lspci | grep -Ei 'vga|3d|display' | tr '[:upper:]' '[:lower:]' || true)"
+    case "$gpu" in
+        *intel*)              pkgs+=(vulkan-intel intel-media-driver) ;;
+        *amd*|*ati*|*radeon*) pkgs+=(vulkan-radeon) ;;
+        *nvidia*)             warn "NVIDIA GPU detected: using the open nouveau driver from mesa." \
+                                   "For the proprietary driver see the Arch wiki (NVIDIA)." ;;
+        *)                    warn "unrecognised GPU; relying on generic mesa" ;;
+    esac
+    if [ "${#pkgs[@]}" -gt 0 ]; then
+        log "GPU drivers: ${pkgs[*]}"
+        pacman -S --needed --noconfirm "${pkgs[@]}"
+    fi
+}
+
+# Install every PNG in <dir> as a wallpaper: plain files for Hyprland/XFCE and
+# KDE wallpaper packages (so they show up in Settings -> Wallpaper).
+install_wallpapers() {
+    local dir="$1" f name id label
+    for f in "$dir"/*.png; do
+        [ -f "$f" ] || continue
+        name="$(basename "$f" .png)"
+        install -Dm644 "$f" "/usr/share/backgrounds/sushi/$name.png"
+        if [ "$name" = sushi ]; then id="Sushi"; label="Sushi"; else id="Sushi-$name"; label="Sushi ${name^}"; fi
+        install -Dm644 "$f" "/usr/share/wallpapers/$id/contents/images/2560x1440.png"
+        printf '{\n  "KPlugin": {\n    "Id": "%s",\n    "Name": "%s",\n    "Authors": [{ "Name": "Sushi Linux" }]\n  }\n}\n' \
+            "$id" "$label" > "/usr/share/wallpapers/$id/metadata.json"
+    done
+}
+
 # Install the Sushi SDDM login theme: install_sddm_theme <theme dir> <wallpaper.png>
 install_sddm_theme() {
     local src="$1" wall="$2" dest=/usr/share/sddm/themes/sushi

@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 rc=0
-for role in base desktop lite server; do
+for role in base desktop hyprland lite server; do
     pkgfile="packages/sushi-$role/PKGBUILD"
     want="$(grep -vE '^[[:space:]]*(#|$)' "$role/packages.txt" | sort)"
     have="$(bash -c 'source "$1"; printf "%s\n" "${depends[@]}"' _ "$pkgfile" | grep -v '^sushi-' | sort)"

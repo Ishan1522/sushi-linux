@@ -57,8 +57,8 @@ cmd_doctor() {
 
     # desktop vs hardware
     hw_recommend
-    if pkg_installed hyprland && [ "$REC_ROLE" = lite ]; then
-        bad "Hyprland is installed but this hardware looks better suited to lite ($REC_REASON) — try: sushi apply lite"
+    if { pkg_installed plasma-desktop || pkg_installed hyprland; } && [ "$REC_ROLE" = lite ]; then
+        bad "a full desktop is installed but this hardware looks better suited to lite ($REC_REASON) — try: sushi apply lite"
     elif pkg_installed hyprland; then ok "Hyprland suits this hardware"
     fi
     if pkg_installed hyprland && [ "$(hw_gpu_best | awk '{print $1}')" = nvidia ]; then
@@ -89,6 +89,27 @@ cmd_doctor() {
     if [ "$problems" -eq 0 ]; then echo "All good."; else echo "$problems thing(s) worth a look."; fi
 }
 
+# Apply the effects level in /etc/sushi/perf to the running desktop session (no root needed).
+apply_session_effects() {
+    local level
+    level="$(cat /etc/sushi/perf 2>/dev/null || echo light)"
+    if command -v kwriteconfig6 >/dev/null 2>&1 && command -v plasmashell >/dev/null 2>&1; then
+        if [ "$level" = full ]; then
+            kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor --delete
+            kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled true
+        else
+            kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor 0
+            kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled false
+        fi
+        busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null 2>&1 || true
+        echo "Plasma effects applied (animations may need a re-login)."
+    elif command -v hyprctl >/dev/null 2>&1 && hyprctl reload >/dev/null 2>&1; then
+        echo "Hyprland reloaded."
+    else
+        echo "Log out and back in to apply."
+    fi
+}
+
 cmd_effects() {
     local mode="${1:-}" current
     current="$(cat /etc/sushi/perf 2>/dev/null || echo 'not set (light)')"
@@ -98,6 +119,7 @@ cmd_effects() {
             echo "change with: sushi effects full | light | auto"
             return 0
             ;;
+        --apply) apply_session_effects; return 0 ;;
         auto) mode="$(hw_perf_tier)" ;;
         full|light) ;;
         *) die "usage: sushi effects [full|light|auto]" ;;
@@ -105,11 +127,7 @@ cmd_effects() {
     as_root install -dm755 /etc/sushi
     echo "$mode" | as_root tee /etc/sushi/perf >/dev/null
     echo "effects set to: $mode"
-    if command -v hyprctl >/dev/null 2>&1 && hyprctl reload >/dev/null 2>&1; then
-        echo "Hyprland reloaded."
-    else
-        echo "Log out and back in (or run: hyprctl reload) to apply."
-    fi
+    apply_session_effects
 }
 
 cmd="${1:-help}"

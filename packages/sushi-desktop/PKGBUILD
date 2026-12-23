@@ -2,54 +2,70 @@
 pkgname=sushi-desktop
 pkgver=0.1.0
 pkgrel=1
-pkgdesc="Sushi Linux desktop: Hyprland, SDDM, Waybar and friends"
+pkgdesc="Sushi Linux desktop: KDE Plasma with the Sushi theme, Firefox, VS Code and an app store"
 arch=(any)
 url="https://github.com/Ishan1522/sushi-linux"
 license=(unknown) # TODO: pick a license for the repo, then set it here
 # keep in sync with desktop/packages.txt (packages/check-deps.sh verifies this)
 depends=(
-    hyprland
+    plasma-desktop
     sddm
-    kitty
-    wofi
-    waybar
-    mako
-    xdg-desktop-portal-hyprland
-    hyprpolkitagent
-    qt5-wayland
-    qt6-wayland
-    mesa
-    vulkan-icd-loader
+    sddm-kcm
+    plasma-nm
+    plasma-pa
+    bluedevil
+    bluez
+    bluez-utils
+    powerdevil
+    kscreen
+    kde-gtk-config
+    breeze-gtk
+    plasma-systemmonitor
+    kinfocenter
+    kdeplasma-addons
+    xdg-desktop-portal-kde
+    dolphin
+    konsole
+    kate
+    spectacle
+    gwenview
+    okular
+    ark
+    ffmpegthumbs
+    kdegraphics-thumbnailers
+    kwallet-pam
+    discover
+    flatpak
+    firefox
+    code
+    papirus-icon-theme
+    inter-font
+    noto-fonts
+    noto-fonts-emoji
+    ttf-jetbrains-mono-nerd
+    adwaita-cursors
     pipewire
     pipewire-pulse
     pipewire-alsa
     wireplumber
-    pavucontrol
-    grim
-    slurp
-    wl-clipboard
-    brightnessctl
-    playerctl
-    noto-fonts
-    noto-fonts-emoji
-    ttf-jetbrains-mono-nerd
-    firefox
-    thunar
-    adwaita-cursors
-    swaybg
-    adwaita-icon-theme
+    xdg-user-dirs
+    mesa
+    vulkan-icd-loader
     sushi-base
 )
 
 package() {
     : "${SUSHI_SRC:=$startdir/../..}"
-    # new users get the Sushi Hyprland + mako config
-    install -Dm644 "$SUSHI_SRC/desktop/dotfiles/hypr/.config/hypr/hyprland.lua" "$pkgdir/etc/skel/.config/hypr/hyprland.lua"
-    install -Dm644 "$SUSHI_SRC/desktop/dotfiles/mako/.config/mako/config" "$pkgdir/etc/skel/.config/mako/config"
-    install -Dm644 "$SUSHI_SRC/desktop/dotfiles/kitty/.config/kitty/kitty.conf" "$pkgdir/etc/skel/.config/kitty/kitty.conf"
-    install -Dm644 "$SUSHI_SRC/desktop/dotfiles/wofi/.config/wofi/config" "$pkgdir/etc/skel/.config/wofi/config"
-    install -Dm644 "$SUSHI_SRC/desktop/dotfiles/wofi/.config/wofi/style.css" "$pkgdir/etc/skel/.config/wofi/style.css"
-    install -Dm644 "$SUSHI_SRC/desktop/wallpapers/sushi.png" "$pkgdir/usr/share/backgrounds/sushi/sushi.png"
-    install -Dm644 "$SUSHI_SRC/desktop/dotfiles/waybar/.config/waybar/config.jsonc" "$pkgdir/etc/skel/.config/waybar/config.jsonc"
-    install -Dm644 "$SUSHI_SRC/desktop/dotfiles/waybar/.config/waybar/style.css" "$pkgdir/etc/skel/.config/waybar/style.css"
+    # theme, konsole profile, system-wide KDE defaults and the first-login helper
+    cp -r "$SUSHI_SRC/desktop/rootfs/." "$pkgdir/"
+    chmod 755 "$pkgdir/usr/bin/sushi-first-login"
+    local f name id label
+    for f in "$SUSHI_SRC"/assets/wallpapers/*.png; do
+        name="$(basename "$f" .png)"
+        install -Dm644 "$f" "$pkgdir/usr/share/backgrounds/sushi/$name.png"
+        if [ "$name" = sushi ]; then id="Sushi"; label="Sushi"; else id="Sushi-$name"; label="Sushi ${name^}"; fi
+        install -Dm644 "$f" "$pkgdir/usr/share/wallpapers/$id/contents/images/2560x1440.png"
+        printf '{\n  "KPlugin": {\n    "Id": "%s",\n    "Name": "%s",\n    "Authors": [{ "Name": "Sushi Linux" }]\n  }\n}\n' \
+            "$id" "$label" > "$pkgdir/usr/share/wallpapers/$id/metadata.json"
+    done
 }

@@ -24,6 +24,10 @@ tracks what has been built, and the bugs found by actually installing it.
   across a floating Waybar with icons, kitty, the wofi launcher, mako notifications and a
   generated wallpaper (`tools/make-wallpaper.py`), and a matching SDDM login theme (`desktop/sddm-theme`, plain QtQuick,
   also used by the lite role).
+- **Roles**: `desktop` is now **KDE Plasma** (taskbar, start menu, Settings, wallpaper picker,
+  Wi-Fi/Bluetooth/volume applets, Discover app store with Flathub, Firefox, VS Code, Dolphin,
+  Konsole), themed Sushi. The old tiling setup is the `hyprland` role. `lite` (XFCE) is the
+  fallback for under 3 GB RAM or no GPU. Shared assets (wallpapers, SDDM theme) live in `assets/`.
 - **Effects tiers**: blur, shadows and animations are on only when the hardware can afford
   them (`full`), and off on old or virtual GPUs (`light`). `sushi effects full|light|auto`
   overrides it.

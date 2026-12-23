@@ -40,9 +40,9 @@ echo "Role recommendation:"
 hw_ram_mb() { echo 8000; }; hw_gpu_best() { echo "modern 8086 1912"; }
 hw_recommend; expect desktop "8 GB + modern GPU" "$REC_ROLE"
 hw_gpu_best() { echo "old 8086 0126"; }
-hw_recommend; expect lite "old GPU" "$REC_ROLE"
+hw_recommend; expect desktop "old GPU still gets Plasma" "$REC_ROLE"
 hw_gpu_best() { echo "virtual 1234 1111"; }
-hw_recommend; expect lite "virtual GPU" "$REC_ROLE"
+hw_recommend; expect desktop "virtual GPU still gets Plasma" "$REC_ROLE"
 hw_gpu_best() { echo none; }
 hw_recommend; expect lite "no GPU" "$REC_ROLE"
 hw_gpu_best() { echo "modern 8086 1912"; }; hw_ram_mb() { echo 2048; }

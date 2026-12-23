@@ -203,16 +203,15 @@ hw_recommend() {
     gpu_class="$(hw_gpu_best | awk '{print $1}')"
     if [ "$ram" -lt 3000 ]; then
         REC_ROLE=lite
-        REC_REASON="only ${ram} MB of RAM; Hyprland wants about 4 GB"
+        REC_REASON="only ${ram} MB of RAM; Plasma wants about 3 GB"
         return 0
     fi
     case "$gpu_class" in
-        modern)  REC_ROLE=desktop; REC_REASON="GPU looks recent enough for Hyprland" ;;
+        none)    REC_ROLE=lite;    REC_REASON="no GPU detected; XFCE is lighter on software rendering" ;;
+        old)     REC_ROLE=desktop; REC_REASON="older GPU: Plasma runs fine, Sushi will turn heavy effects off" ;;
+        virtual) REC_ROLE=desktop; REC_REASON="virtual GPU: Plasma works; effects start in light mode" ;;
         nvidia)  REC_ROLE=desktop; REC_REASON="NVIDIA GPU: works via nouveau, the proprietary driver needs manual setup" ;;
-        old)     REC_ROLE=lite;    REC_REASON="old GPU without OpenGL ES 3.0, which Hyprland requires" ;;
-        virtual) REC_ROLE=lite;    REC_REASON="virtual GPU: Hyprland needs working 3D acceleration, XFCE doesn't" ;;
-        none)    REC_ROLE=lite;    REC_REASON="no GPU detected" ;;
-        *)       REC_ROLE=lite;    REC_REASON="unrecognised GPU; XFCE is the safe choice" ;;
+        *)       REC_ROLE=desktop; REC_REASON="enough RAM and a usable GPU for the Plasma desktop" ;;
     esac
 }
 

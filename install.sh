@@ -6,7 +6,7 @@
 #
 # Everything can be preset via environment variables (handy for unattended runs):
 #   SUSHI_DISK=/dev/sda  SUSHI_HOSTNAME=sushi  SUSHI_TIMEZONE=America/Detroit
-#   SUSHI_USER=ishan     SUSHI_ROLE=base|desktop|lite|server
+#   SUSHI_USER=ishan     SUSHI_ROLE=base|desktop|hyprland|lite|server
 #   SUSHI_PASSWORD=...   SUSHI_YES=1   (skip the "type the disk path" confirmation)
 #   SUSHI_REPO_URL=...   pacman repo to install the sushi-* packages from
 #                        (default: ./repo if it exists — see `make packages`;
@@ -109,10 +109,10 @@ gather_config() {
     ask TARGET_HOSTNAME "Hostname" "sushi"
     ask TIMEZONE "Timezone" "$(timedatectl show -p Timezone --value 2>/dev/null || echo UTC)"
     ask USER_NAME "Username" "sushi"
-    ask ROLE "Role (base/desktop/lite/server)" "$REC_ROLE"
-    if [ "$ROLE" = desktop ] && [ "$REC_ROLE" = lite ]; then
+    ask ROLE "Role (base/desktop/hyprland/lite/server)" "$REC_ROLE"
+    if [ "$ROLE" != "$REC_ROLE" ] && { [ "$ROLE" = desktop ] || [ "$ROLE" = hyprland ]; } && [ "$REC_ROLE" = lite ]; then
         echo "  note: this hardware looks better suited to 'lite' ($REC_REASON)."
-        echo "        continuing with 'desktop' — switch later with: sushi apply lite"
+        echo "        continuing with '$ROLE' — switch later with: sushi apply lite"
     fi
     [ -f "$REPO_DIR/$ROLE/provision.sh" ] || die "unknown role '$ROLE'"
     [[ "$USER_NAME" =~ ^[a-z_][a-z0-9_-]*$ ]] || die "invalid username '$USER_NAME'"

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Generate the Sushi Linux wallpaper: a soft, low-contrast maki cross-section on nori green.
+"""Generate the Sushi Linux wallpapers: a soft, low-contrast maki cross-section.
 
-    pip install pillow && tools/make-wallpaper.py desktop/wallpapers/sushi.png
+    pip install pillow && tools/make-wallpaper.py assets/wallpapers
 """
 import math
 import sys
@@ -9,15 +9,16 @@ import sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 W, H = 2560, 1440
-NORI_DARK = (7, 15, 11)
-NORI_MID = (16, 38, 28)
-RICE = (214, 226, 214)
-NORI_RING = (9, 22, 16)
-SALMON = (255, 140, 105)
-CUCUMBER = (122, 180, 120)
+# name -> (dark edge, lighter centre, ring colour, accent). "sushi" is the default.
+PALETTES = {
+    "sushi": ((7, 15, 11),  (16, 38, 28), (214, 226, 214), (255, 140, 105)),
+    "tuna":  ((16, 7, 10),  (46, 17, 26), (232, 214, 218), (255, 112, 122)),
+    "wasabi": ((8, 14, 6),  (26, 42, 16), (218, 230, 205), (176, 224, 96)),
+    "ocean": ((5, 11, 18),  (13, 33, 50), (210, 224, 232), (110, 200, 232)),
+}
 
 
-def radial_background():
+def radial_background(NORI_DARK, NORI_MID):
     """Dark green vignette, lighter toward the upper left."""
     img = Image.new("RGB", (W, H), NORI_DARK)
     px = img.load()
@@ -39,8 +40,9 @@ def ring(draw, cx, cy, r, width, color):
     draw.ellipse((cx - r, cy - r, cx + r, cy + r), outline=color, width=width)
 
 
-def main(out):
-    bg = radial_background()
+def render(out, palette):
+    NORI_DARK, NORI_MID, RICE, SALMON = palette
+    bg = radial_background(NORI_DARK, NORI_MID)
 
     # Maki cross-section as thin line-art rings (nori / rice / filling), off-centre right.
     # Outlines only: it reads as a design motif, and never fights icons or text.
@@ -67,5 +69,12 @@ def main(out):
     print(f"wrote {out} ({W}x{H})")
 
 
+def main(outdir):
+    import os
+    os.makedirs(outdir, exist_ok=True)
+    for name, palette in PALETTES.items():
+        render(os.path.join(outdir, name + ".png"), palette)
+
+
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "sushi.png")
+    main(sys.argv[1] if len(sys.argv) > 1 else "assets/wallpapers")

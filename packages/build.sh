@@ -7,7 +7,7 @@ export SUSHI_SRC="$REPO"
 export PKGDEST="$REPO/repo"
 mkdir -p "$PKGDEST"
 
-for p in sushi-release sushi-base sushi-desktop sushi-lite sushi-server; do
+for p in sushi-release sushi-base sushi-desktop sushi-hyprland sushi-lite sushi-server; do
     echo "→ building $p"
     (cd "$REPO/packages/$p" && makepkg -f --nodeps --noconfirm)
 done
