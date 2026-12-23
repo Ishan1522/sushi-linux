@@ -1,0 +1,52 @@
+#!/bin/sh
+# sushi linux — boot splash
+#
+#   curl -fsSL https://raw.githubusercontent.com/<you>/sushi-linux/main/boot.sh | sh
+#
+# Compiles sushi.c on the fly (embedded below via heredoc) and runs it for
+# ~15s. Falls back to a plain printf banner if no C compiler is found, so the
+# curl-and-pipe gag never just errors out on someone's machine.
+#
+# GENERATED from boot.sh.in + sushi.c by `make boot.sh` — edit those, not this.
+
+set -e
+
+BANNER='
+   _____ __  _______  ____  ____
+  / ___// / / / ___/ / __ \/ __ \
+  \__ \/ /_/ /\__ \ / / / / /_/ /
+ ___/ / __  /___/ // /_/ / _, _/
+/____/_/ /_//____(_)____/_/ |_|
+
+      L  I  N  U  X            booting...
+'
+
+printf '%s\n' "$BANNER"
+sleep 0.4
+
+CC="$(command -v cc || command -v gcc || command -v clang || true)"
+
+if [ -z "$CC" ]; then
+  echo "no C compiler found — printing a static plate instead:"
+  echo ""
+  echo "        .-\"\"\"\"\"-."
+  echo "      .'  o  o    '."
+  echo "     :   rice bed   :        sushi linux"
+  echo "      '.  ~nori~  .'         (install gcc/clang for the real boot animation)"
+  echo "        '-.....-'"
+  exit 0
+fi
+
+WORKDIR="$(mktemp -d)"
+trap 'rm -rf "$WORKDIR"' EXIT
+
+cat > "$WORKDIR/sushi.c" <<'SUSHI_C_EOF'
+@SUSHI_C@
+SUSHI_C_EOF
+
+if ! "$CC" -O2 -o "$WORKDIR/sushi" "$WORKDIR/sushi.c" -lm 2>"$WORKDIR/cc.log"; then
+  echo "compile failed:" >&2
+  cat "$WORKDIR/cc.log" >&2
+  exit 1
+fi
+"$WORKDIR/sushi" --frames ${SUSHI_FRAMES:-450}  # not exec: keeps the cleanup trap alive

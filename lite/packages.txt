@@ -1,0 +1,16 @@
+# Sushi Linux lite — X11 + XFCE for old GPUs that can't run Hyprland
+xorg-server
+xfce4
+xfce4-terminal
+xfce4-pulseaudio-plugin
+sddm
+mesa
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber
+pavucontrol
+noto-fonts
+noto-fonts-emoji
+ttf-jetbrains-mono-nerd
+firefox

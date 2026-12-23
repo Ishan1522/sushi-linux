@@ -1,46 +1,60 @@
 #!/bin/bash
 set -euo pipefail
+# shellcheck source=../lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
+need_root
 
+BASE="$SUSHI_ROOT/base"
 echo "== Sushi Linux: base provision =="
 
-enable_networking() {
-    echo "→ enabling NetworkManager"
-    systemctl enable --now NetworkManager
+install_packages() {
+    log "installing base packages"
+    install_pkgs "$BASE/packages.txt"
 }
 
-install_packages() {
-    echo "→ installing base packages"
-    pacman -Syu --needed --noconfirm - < base/packages.txt
+enable_services() {
+    log "enabling services"
+    svc_enable NetworkManager
+    svc_enable systemd-timesyncd
+    svc_enable fstrim.timer
+}
+
+apply_branding() {
+    log "applying Sushi Linux branding"
+    # /etc/os-release is normally a symlink into /usr/lib; replace it with ours
+    rm -f /etc/os-release
+    install -Dm644 "$BASE/etc/os-release" /etc/os-release
+    install -Dm644 "$BASE/etc/issue" /etc/issue
+    install -Dm644 "$BASE/etc/motd" /etc/motd
+    install -Dm644 "$BASE/etc/zram-generator.conf" /etc/systemd/zram-generator.conf
+    if [ -f /etc/default/grub ]; then
+        sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Sushi Linux"/' /etc/default/grub
+    fi
+}
+
+install_tools() {
+    log "installing the sushi CLI and boot splash"
+    install -Dm755 "$SUSHI_ROOT/bin/sushi" /usr/local/bin/sushi
+    if command -v cc >/dev/null 2>&1; then
+        cc -O2 -o /usr/local/bin/sushi-splash "$SUSHI_ROOT/sushi.c" -lm \
+            || warn "could not build sushi-splash (continuing)"
+    else
+        warn "no C compiler found; skipping sushi-splash"
+    fi
 }
 
 setup_dotfiles() {
-    echo "→ linking dotfiles"
-    stow -d base/dotfiles -t "$HOME" zsh
-}
-
-show_info() {
-    local iface
-    iface=$(ip route show default | awk '/default/ {print $5; exit}')
-
-    echo ""
-    echo "===== Sushi Linux: Machine Info ====="
-    echo "Hostname:     $(cat /etc/hostname)"
-    echo "Interface:    $iface"
-    echo "MAC address:  $(cat /sys/class/net/"$iface"/address)"
-    echo "IP address:   $(ip -4 addr show "$iface" | grep -oP '(?<=inet\s)\d+(\.\d+){3}')"
-    if command -v tailscale &> /dev/null && tailscale ip -4 &> /dev/null; then
-        echo "Tailscale IP: $(tailscale ip -4)"
-    fi
-    echo "======================================"
-    echo "Register this MAC with your network's access control system if needed."
-    echo ""
+    log "linking dotfiles"
+    stow_as_user "$BASE/dotfiles" zsh
 }
 
 main() {
-    enable_networking
     install_packages
+    enable_services
+    apply_branding
+    install_tools
     setup_dotfiles
-    show_info
+    if [ -d /run/systemd/system ]; then machine_info; fi
     echo "✓ base provision complete"
 }
 

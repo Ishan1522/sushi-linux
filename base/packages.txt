@@ -1,5 +1,21 @@
+# Sushi Linux base — everything every role gets
 networkmanager
+openssh
 git
 neovim
 zsh
 stow
+base-devel
+pciutils
+usbutils
+man-db
+man-pages
+bash-completion
+zsh-completions
+zsh-autosuggestions
+zsh-syntax-highlighting
+fastfetch
+btop
+ripgrep
+fd
+zram-generator

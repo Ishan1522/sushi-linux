@@ -1,0 +1,8 @@
+NAME="Sushi Linux"
+PRETTY_NAME="Sushi Linux"
+ID=sushi
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="38;2;255;140;105"
+HOME_URL="https://github.com/Ishan1522/sushi-linux"
+BUG_REPORT_URL="https://github.com/Ishan1522/sushi-linux/issues"

@@ -1,103 +1,235 @@
 #!/bin/bash
+# Sushi Linux installer — run from the Arch live ISO as root.
+#
+#   git clone https://github.com/Ishan1522/sushi-linux && cd sushi-linux
+#   ./install.sh
+#
+# Everything can be preset via environment variables (handy for unattended runs):
+#   SUSHI_DISK=/dev/sda  SUSHI_HOSTNAME=sushi  SUSHI_TIMEZONE=America/Detroit
+#   SUSHI_USER=ishan     SUSHI_ROLE=base|desktop|lite|server
+#   SUSHI_PASSWORD=...   SUSHI_YES=1   (skip the "type the disk path" confirmation)
 set -euo pipefail
 
-# ===== Config — edit these before running =====
-DISK="/dev/sda"
-HOSTNAME="sushi-base"
-TIMEZONE="America/Detroit"
-# ================================================
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+DISK="${SUSHI_DISK:-}"
+TARGET_HOSTNAME="${SUSHI_HOSTNAME:-}"
+TIMEZONE="${SUSHI_TIMEZONE:-}"
+USER_NAME="${SUSHI_USER:-}"
+ROLE="${SUSHI_ROLE:-}"
+USER_PASSWORD="${SUSHI_PASSWORD:-}"
+
+die() { echo "✗ $*" >&2; exit 1; }
+step() { echo "→ $*"; }
+
+# ---------- preflight ----------
+
+preflight() {
+    [ "$(id -u)" -eq 0 ] || die "run as root"
+    for cmd in parted pacstrap genfstab arch-chroot lsblk mkfs.ext4 wipefs; do
+        command -v "$cmd" >/dev/null || die "missing '$cmd' — run this from the Arch live ISO"
+    done
+    if [ -d /sys/firmware/efi ]; then
+        FIRMWARE=uefi
+    else
+        FIRMWARE=bios
+    fi
+    echo "Firmware: ${FIRMWARE^^}"
+    ping -c1 -W3 archlinux.org >/dev/null 2>&1 || die "no network — connect first (iwctl / ethernet)"
+}
+
+# ---------- questions ----------
+
+ask() { # ask VAR "prompt" "default"
+    local var="$1" prompt="$2" default="$3" reply
+    [ -n "${!var}" ] && return 0
+    read -rp "$prompt [$default]: " reply
+    printf -v "$var" '%s' "${reply:-$default}"
+}
+
+live_disk() {
+    local src
+    src="$(findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null || true)"
+    if [ -n "$src" ]; then lsblk -no PKNAME "$src" 2>/dev/null | head -n1; fi
+}
+
+pick_disk() {
+    [ -n "$DISK" ] && return 0
+    local live names=() labels=() name i
+    live="$(live_disk)"
+    while read -r name; do
+        [ "$name" = "$live" ] && continue
+        names+=("/dev/$name")
+        labels+=("/dev/$name  $(lsblk -dno SIZE,MODEL "/dev/$name" | xargs)")
+    done < <(lsblk -dno NAME -e 7,11)
+    [ "${#names[@]}" -gt 0 ] || die "no installable disks found"
+    echo "Available disks:"
+    for i in "${!names[@]}"; do echo "  $((i + 1))) ${labels[$i]}"; done
+    read -rp "Install to which disk? [1-${#names[@]}]: " i
+    [[ "$i" =~ ^[0-9]+$ ]] && [ "$i" -ge 1 ] && [ "$i" -le "${#names[@]}" ] || die "invalid choice"
+    DISK="${names[$((i - 1))]}"
+}
 
 confirm_disk() {
+    [ -b "$DISK" ] || die "$DISK is not a block device"
+    local live
+    live="$(live_disk)"
+    [ -z "$live" ] || [ "$DISK" != "/dev/$live" ] || die "$DISK is the live installer medium"
+    echo ""
     echo "This will COMPLETELY ERASE $DISK. All data will be lost."
     lsblk "$DISK"
-    read -rp "Type the disk path exactly ($DISK) to confirm: " CONFIRM
-    if [ "$CONFIRM" != "$DISK" ]; then
-        echo "Confirmation did not match. Aborting."
-        exit 1
-    fi
+    [ "${SUSHI_YES:-}" = 1 ] && return 0
+    local confirm
+    read -rp "Type the disk path exactly ($DISK) to confirm: " confirm
+    [ "$confirm" = "$DISK" ] || die "confirmation did not match — aborting"
 }
 
 get_password() {
-    read -rsp "Enter root password: " ROOT_PASSWORD
-    echo ""
-    read -rsp "Confirm root password: " ROOT_PASSWORD_CONFIRM
-    echo ""
-    if [ "$ROOT_PASSWORD" != "$ROOT_PASSWORD_CONFIRM" ]; then
-        echo "Passwords did not match. Aborting."
-        exit 1
-    fi
+    [ -n "$USER_PASSWORD" ] && return 0
+    local confirm
+    read -rsp "Password for $USER_NAME (also used for sudo): " USER_PASSWORD; echo
+    read -rsp "Confirm password: " confirm; echo
+    [ -n "$USER_PASSWORD" ] || die "empty password"
+    [ "$USER_PASSWORD" = "$confirm" ] || die "passwords did not match"
+}
+
+gather_config() {
+    pick_disk
+    ask TARGET_HOSTNAME "Hostname" "sushi"
+    ask TIMEZONE "Timezone" "$(timedatectl show -p Timezone --value 2>/dev/null || echo UTC)"
+    ask USER_NAME "Username" "sushi"
+    ask ROLE "Role (base/desktop/lite/server)" "desktop"
+    [ -f "$REPO_DIR/$ROLE/provision.sh" ] || die "unknown role '$ROLE'"
+    [[ "$USER_NAME" =~ ^[a-z_][a-z0-9_-]*$ ]] || die "invalid username '$USER_NAME'"
+    [ -f "/usr/share/zoneinfo/$TIMEZONE" ] || die "unknown timezone '$TIMEZONE'"
+    get_password
+    confirm_disk
+}
+
+# ---------- disk ----------
+
+part() { # part N → /dev/sda1, /dev/nvme0n1p1, /dev/mmcblk0p1 ...
+    if [[ "$DISK" =~ [0-9]$ ]]; then echo "${DISK}p$1"; else echo "${DISK}$1"; fi
 }
 
 partition_disk() {
-    echo "→ partitioning $DISK"
-    parted "$DISK" -- mklabel gpt
-    parted "$DISK" -- mkpart primary fat32 1MiB 513MiB
-    parted "$DISK" -- set 1 esp on
-    parted "$DISK" -- mkpart primary ext4 513MiB 100%
+    step "partitioning $DISK ($FIRMWARE)"
+    umount -R /mnt 2>/dev/null || true
+    swapoff -a 2>/dev/null || true
+    wipefs -af "$DISK"
+    parted -s "$DISK" mklabel gpt
+    if [ "$FIRMWARE" = uefi ]; then
+        parted -s "$DISK" mkpart ESP fat32 1MiB 1025MiB
+        parted -s "$DISK" set 1 esp on
+        parted -s "$DISK" mkpart root ext4 1025MiB 100%
+    else
+        # GRUB on a GPT disk under legacy BIOS needs a bios_grub partition
+        parted -s "$DISK" mkpart biosboot 1MiB 3MiB
+        parted -s "$DISK" set 1 bios_grub on
+        parted -s "$DISK" mkpart root ext4 3MiB 100%
+    fi
+    partprobe "$DISK" 2>/dev/null || true
+    udevadm settle
 }
 
 format_and_mount() {
-    echo "→ formatting and mounting"
-    mkfs.fat -F32 "${DISK}1"
-    mkfs.ext4 "${DISK}2"
-    mount "${DISK}2" /mnt
-    mkdir /mnt/boot
-    mount "${DISK}1" /mnt/boot
+    step "formatting and mounting"
+    mkfs.ext4 -F -L sushi-root "$(part 2)"
+    mount "$(part 2)" /mnt
+    if [ "$FIRMWARE" = uefi ]; then
+        mkfs.fat -F32 -n SUSHI-ESP "$(part 1)"
+        mount --mkdir "$(part 1)" /mnt/boot
+    fi
+}
+
+# ---------- system ----------
+
+cpu_ucode() {
+    if grep -q GenuineIntel /proc/cpuinfo; then echo intel-ucode
+    elif grep -q AuthenticAMD /proc/cpuinfo; then echo amd-ucode
+    fi
 }
 
 run_pacstrap() {
-    echo "→ pacstrap (this takes a few minutes)"
-    pacstrap /mnt base linux linux-firmware networkmanager sudo vim git zsh stow grub efibootmgr
+    step "pacstrap (this takes a few minutes)"
+    local pkgs=(base linux linux-firmware networkmanager sudo vim git zsh stow grub base-devel)
+    [ "$FIRMWARE" = uefi ] && pkgs+=(efibootmgr)
+    local ucode
+    ucode="$(cpu_ucode)"
+    [ -n "$ucode" ] && pkgs+=("$ucode")
+    pacstrap -K /mnt "${pkgs[@]}"
     genfstab -U /mnt >> /mnt/etc/fstab
 }
 
-write_chroot_script() {
-    echo "→ writing chroot setup script"
-    cat > /mnt/root/chroot-setup.sh <<CHROOT_EOF
-#!/bin/bash
+configure_system() {
+    step "configuring system"
+    arch-chroot /mnt env TZ_NAME="$TIMEZONE" HOST_NAME="$TARGET_HOSTNAME" USER_NAME="$USER_NAME" bash -s <<'CHROOT_EOF'
 set -euo pipefail
-
-ln -sf /usr/share/zoneinfo/${TIMEZONE} /etc/localtime
+ln -sf "/usr/share/zoneinfo/$TZ_NAME" /etc/localtime
 hwclock --systohc
-
-sed -i 's/#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
+sed -i 's/^#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
 locale-gen
 echo "LANG=en_US.UTF-8" > /etc/locale.conf
+echo "$HOST_NAME" > /etc/hostname
 
-echo "${HOSTNAME}" > /etc/hostname
-
-echo "root:${ROOT_PASSWORD}" | chpasswd
-
-grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=GRUB
-grub-mkconfig -o /boot/grub/grub.cfg
-
-echo "✓ chroot setup complete"
+useradd -m -G wheel -s /usr/bin/zsh "$USER_NAME"
+echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel
+chmod 440 /etc/sudoers.d/10-wheel
+passwd -l root >/dev/null   # root login is locked; use sudo
 CHROOT_EOF
-    chmod +x /mnt/root/chroot-setup.sh
+    # the password goes over stdin, never onto disk or the command line
+    printf '%s:%s\n' "$USER_NAME" "$USER_PASSWORD" | arch-chroot /mnt chpasswd
 }
 
-run_chroot_script() {
-    echo "→ entering chroot to finish setup"
-    arch-chroot /mnt /root/chroot-setup.sh
-    rm /mnt/root/chroot-setup.sh
+install_repo() {
+    step "copying Sushi Linux into /opt/sushi-linux"
+    mkdir -p /mnt/opt
+    rm -rf /mnt/opt/sushi-linux
+    cp -a "$REPO_DIR" /mnt/opt/sushi-linux
+}
+
+provision() {
+    step "provisioning: base"
+    arch-chroot /mnt env SUSHI_USER="$USER_NAME" /opt/sushi-linux/base/provision.sh
+    if [ "$ROLE" != base ]; then
+        step "provisioning: $ROLE"
+        arch-chroot /mnt env SUSHI_USER="$USER_NAME" "/opt/sushi-linux/$ROLE/provision.sh"
+    fi
+}
+
+install_bootloader() {
+    step "installing GRUB ($FIRMWARE)"
+    if [ "$FIRMWARE" = uefi ]; then
+        arch-chroot /mnt grub-install --target=x86_64-efi --efi-directory=/boot \
+            --bootloader-id=Sushi --removable
+        # also register a named NVRAM entry; harmless if the firmware won't take it
+        arch-chroot /mnt grub-install --target=x86_64-efi --efi-directory=/boot \
+            --bootloader-id=Sushi || echo "  (NVRAM entry skipped; the removable fallback will boot)"
+    else
+        arch-chroot /mnt grub-install --target=i386-pc "$DISK"
+    fi
+    arch-chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg
 }
 
 cleanup() {
-    echo "→ unmounting"
+    step "unmounting"
     umount -R /mnt
-    echo "✓ install complete — you can now reboot"
-    echo "  (remember to detach the ISO: qm set <vmid> --ide2 none)"
+    echo ""
+    echo "✓ Sushi Linux installed — remove the install medium and reboot."
+    echo "  log in as '$USER_NAME'; try 'sushi info'"
 }
 
 main() {
-    confirm_disk
-    get_password
+    preflight
+    gather_config
     partition_disk
     format_and_mount
     run_pacstrap
-    write_chroot_script
-    run_chroot_script
+    configure_system
+    install_repo
+    provision
+    install_bootloader
     cleanup
 }
 
-main
+main "$@"

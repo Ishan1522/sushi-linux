@@ -1,0 +1,13 @@
+name: check
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - run: make check
+      - name: boot.sh is up to date
+        run: make boot.sh && git diff --exit-code boot.sh
+      - name: boot animation runs
+        run: ./sushi --frames 5 >/dev/null

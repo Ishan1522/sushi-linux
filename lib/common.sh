@@ -1,0 +1,85 @@
+# shellcheck shell=bash
+# Shared helpers for Sushi Linux provisioning. Source this; don't run it.
+
+SUSHI_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+log()  { printf '→ %s\n' "$*"; }
+warn() { printf '⚠ %s\n' "$*" >&2; }
+die()  { printf '✗ %s\n' "$*" >&2; exit 1; }
+
+need_root() {
+    [ "$(id -u)" -eq 0 ] || die "run as root (try: sudo $0)"
+}
+
+# Enable a unit; also start it when systemd is actually running
+# (i.e. not inside the installer's arch-chroot).
+svc_enable() {
+    if [ -d /run/systemd/system ]; then
+        systemctl enable --now "$@"
+    else
+        systemctl enable "$@"
+    fi
+}
+
+# Install every package listed in a file (blank lines and # comments allowed).
+install_pkgs() {
+    local list="$1"
+    [ -f "$list" ] || die "package list not found: $list"
+    grep -vE '^[[:space:]]*(#|$)' "$list" | pacman -Syu --needed --noconfirm -
+}
+
+# The human account that dotfiles / group membership apply to.
+target_user() {
+    local u="${SUSHI_USER:-${SUDO_USER:-}}"
+    if [ -z "$u" ] || [ "$u" = root ]; then
+        return 1
+    fi
+    id "$u" >/dev/null 2>&1 || return 1
+    printf '%s' "$u"
+}
+
+# stow_as_user <stow-dir> <package...>  — symlink dotfiles into the user's $HOME
+stow_as_user() {
+    local dir="$1"; shift
+    local user home
+    if ! user="$(target_user)"; then
+        warn "no non-root user (set SUSHI_USER); skipping dotfiles: $*"
+        return 0
+    fi
+    home="$(getent passwd "$user" | cut -d: -f6)"
+    runuser -u "$user" -- stow --restow -d "$dir" -t "$home" "$@"
+}
+
+add_user_to_group() {
+    local group="$1" user
+    if user="$(target_user)"; then
+        usermod -aG "$group" "$user"
+    else
+        warn "no non-root user; not adding anyone to '$group'"
+    fi
+}
+
+machine_info() {
+    local iface mac ip4 pretty
+    iface="$(ip route show default 2>/dev/null | awk '/default/ {print $5; exit}' || true)"
+    pretty="$(. /etc/os-release 2>/dev/null && printf '%s' "${PRETTY_NAME:-unknown}")"
+
+    echo ""
+    echo "===== Sushi Linux: Machine Info ====="
+    echo "OS:           $pretty"
+    echo "Kernel:       $(uname -r)"
+    echo "Hostname:     $(cat /etc/hostname 2>/dev/null || hostname)"
+    if [ -n "$iface" ]; then
+        mac="$(cat "/sys/class/net/$iface/address" 2>/dev/null || echo '?')"
+        ip4="$(ip -4 -o addr show "$iface" 2>/dev/null | awk '{print $4; exit}')"
+        echo "Interface:    $iface"
+        echo "MAC address:  $mac"
+        echo "IP address:   ${ip4:-none}"
+    else
+        echo "Network:      no default route"
+    fi
+    if command -v tailscale >/dev/null 2>&1 && tailscale ip -4 >/dev/null 2>&1; then
+        echo "Tailscale IP: $(tailscale ip -4 | head -n1)"
+    fi
+    echo "======================================"
+}
