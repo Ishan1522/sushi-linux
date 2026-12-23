@@ -23,6 +23,7 @@ depends=(
     noto-fonts-emoji
     ttf-jetbrains-mono-nerd
     firefox
+    adwaita-cursors
     sushi-base
 )
 

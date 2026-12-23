@@ -35,6 +35,7 @@ depends=(
     ttf-jetbrains-mono-nerd
     firefox
     thunar
+    adwaita-cursors
     sushi-base
 )
 

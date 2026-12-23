@@ -94,3 +94,22 @@ set_grub_var() {
     sed -i -e "/^#\?${name}=/d" /etc/default/grub
     printf '%s=%s\n' "$name" "$value" >> /etc/default/grub
 }
+
+# Use Adwaita as the default cursor theme (X11, Wayland and SDDM all fall back to it).
+# Without a theme you get the bare "X" cursor.
+set_default_cursor() {
+    install -dm755 /usr/share/icons/default
+    printf '[Icon Theme]\nInherits=Adwaita\n' > /usr/share/icons/default/index.theme
+    install -dm755 /etc/sddm.conf.d
+    printf '[Theme]\nCursorTheme=Adwaita\n' > /etc/sddm.conf.d/10-sushi-cursor.conf
+}
+
+# Pre-select the login session in SDDM's greeter: sddm_default_session <.desktop path>
+# (SDDM would otherwise pick whichever it lists first, which can be a broken session)
+sddm_default_session() {
+    local session="$1"
+    [ -f "$session" ] || { warn "session file not found: $session"; return 0; }
+    install -dm755 /var/lib/sddm
+    printf '[Last]\nSession=%s\n' "$session" > /var/lib/sddm/state.conf
+    if id sddm >/dev/null 2>&1; then chown -R sddm:sddm /var/lib/sddm; fi
+}

@@ -14,3 +14,4 @@ noto-fonts
 noto-fonts-emoji
 ttf-jetbrains-mono-nerd
 firefox
+adwaita-cursors

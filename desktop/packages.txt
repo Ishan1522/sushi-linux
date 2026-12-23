@@ -26,3 +26,4 @@ noto-fonts-emoji
 ttf-jetbrains-mono-nerd
 firefox
 thunar
+adwaita-cursors

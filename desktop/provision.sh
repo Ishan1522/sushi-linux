@@ -34,6 +34,12 @@ setup_dotfiles() {
     stow_as_user "$DESKTOP/dotfiles" hypr mako
 }
 
+setup_session() {
+    log "setting the default cursor theme and login session"
+    set_default_cursor
+    sddm_default_session /usr/share/wayland-sessions/hyprland.desktop
+}
+
 enable_sddm() {
     log "enabling SDDM"
     systemctl enable sddm   # never --now: don't kill the running session
@@ -43,6 +49,7 @@ main() {
     install_packages
     install_gpu_drivers
     if packaged; then log "dotfiles come from /etc/skel (sushi-desktop)"; else setup_dotfiles; fi
+    setup_session
     enable_sddm
     echo "✓ desktop role complete — reboot to reach the SDDM login screen"
     echo "  Hyprland needs a GPU with OpenGL ES 3.0. If it won't start on this"
