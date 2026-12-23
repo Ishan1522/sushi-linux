@@ -42,6 +42,6 @@ depends=(
 package() {
     : "${SUSHI_SRC:=$startdir/../..}"
     # new users get the Sushi Hyprland + mako config
-    install -Dm644 "$SUSHI_SRC/desktop/dotfiles/hypr/.config/hypr/hyprland.conf" "$pkgdir/etc/skel/.config/hypr/hyprland.conf"
+    install -Dm644 "$SUSHI_SRC/desktop/dotfiles/hypr/.config/hypr/hyprland.lua" "$pkgdir/etc/skel/.config/hypr/hyprland.lua"
     install -Dm644 "$SUSHI_SRC/desktop/dotfiles/mako/.config/mako/config" "$pkgdir/etc/skel/.config/mako/config"
 }

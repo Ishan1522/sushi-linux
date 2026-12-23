@@ -57,7 +57,7 @@ stow_as_user() {
         if [ -L "$home/$d" ]; then runuser -u "$user" -- rm "$home/$d"; fi
         runuser -u "$user" -- mkdir -p "$home/$d"
     done
-    if ! runuser -u "$user" -- stow --restow -d "$dir" -t "$home" "$@"; then
+    if ! runuser -u "$user" -- stow --restow --no-folding -d "$dir" -t "$home" "$@"; then
         warn "could not link dotfiles ($*) — a file in $home is in the way; the rest of setup continues"
     fi
 }
