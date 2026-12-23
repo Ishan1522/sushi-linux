@@ -67,7 +67,7 @@ window#waybar {
   color: #8fbf9f;
 }
 
-#window:empty {
+#window.empty {
   background: transparent;
   border: none;
   padding: 0;
