@@ -50,6 +50,7 @@ setup_look() {
 setup_session() {
     log "setting the default cursor theme and login session"
     set_default_cursor
+    install_sddm_theme "$DESKTOP/sddm-theme" "$DESKTOP/wallpapers/sushi.png"
     sddm_default_session /usr/share/wayland-sessions/hyprland.desktop
 }
 

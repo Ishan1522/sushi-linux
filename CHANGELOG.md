@@ -22,7 +22,8 @@ tracks what has been built, and the bugs found by actually installing it.
 - **Look**: Sushi branding (`os-release`, issue, motd), themed GRUB, a maki-roll boot
   animation (`sushi.c`), zsh config and fastfetch logo. One palette (nori / rice / salmon)
   across a floating Waybar with icons, kitty, the wofi launcher, mako notifications and a
-  generated wallpaper (`tools/make-wallpaper.py`).
+  generated wallpaper (`tools/make-wallpaper.py`), and a matching SDDM login theme (`desktop/sddm-theme`, plain QtQuick,
+  also used by the lite role).
 - **Effects tiers**: blur, shadows and animations are on only when the hardware can afford
   them (`full`), and off on old or virtual GPUs (`light`). `sushi effects full|light|auto`
   overrides it.

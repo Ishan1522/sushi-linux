@@ -1,0 +1,11 @@
+[SddmGreeterTheme]
+Name=Sushi
+Description=Sushi Linux login screen: nori green, rice white, salmon accent
+Author=Sushi Linux
+Version=0.1
+Type=sddm-theme
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=sushi
+Theme-API=2.0
+QTVersion=6

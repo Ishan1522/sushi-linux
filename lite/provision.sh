@@ -15,6 +15,7 @@ if ! grep -q 'xfce-wayland.desktop' /etc/pacman.conf; then
     sed -i '/^\[options\]/a NoExtract = usr/share/wayland-sessions/xfce-wayland.desktop' /etc/pacman.conf
 fi
 rm -f /usr/share/wayland-sessions/xfce-wayland.desktop
+install_sddm_theme "$SUSHI_ROOT/desktop/sddm-theme" "$SUSHI_ROOT/desktop/wallpapers/sushi.png"
 sddm_default_session /usr/share/xsessions/xfce.desktop
 log "enabling SDDM"
 systemctl enable sddm

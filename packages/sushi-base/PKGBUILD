@@ -56,7 +56,16 @@ package() {
     cp -r "$SUSHI_SRC/base/dotfiles" "$share/base/dotfiles"
     cp -r "$SUSHI_SRC/desktop/dotfiles" "$share/desktop/dotfiles"
     cp -r "$SUSHI_SRC/desktop/wallpapers" "$share/desktop/wallpapers"
+    cp -r "$SUSHI_SRC/desktop/sddm-theme" "$share/desktop/sddm-theme"
     cp -r "$SUSHI_SRC/server/etc" "$share/server/etc"
+
+    # SDDM login theme (inert unless sddm is installed)
+    local theme="$pkgdir/usr/share/sddm/themes/sushi" f
+    for f in Main.qml metadata.desktop theme.conf; do
+        install -Dm644 "$SUSHI_SRC/desktop/sddm-theme/$f" "$theme/$f"
+    done
+    install -Dm644 "$SUSHI_SRC/desktop/wallpapers/sushi.png" "$theme/background.png"
+    install -Dm644 /dev/stdin "$pkgdir/usr/lib/sddm/sddm.conf.d/20-sushi-theme.conf" <<< $'[Theme]\nCurrent=sushi\nCursorTheme=Adwaita'
 
     install -Dm644 "$SUSHI_SRC/base/etc/zram-generator.conf" "$pkgdir/etc/systemd/zram-generator.conf"
     # new users get the Sushi zsh config

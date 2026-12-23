@@ -124,6 +124,16 @@ set_default_cursor() {
     printf '[Theme]\nCursorTheme=Adwaita\n' > /etc/sddm.conf.d/10-sushi-cursor.conf
 }
 
+# Install the Sushi SDDM login theme: install_sddm_theme <theme dir> <wallpaper.png>
+install_sddm_theme() {
+    local src="$1" wall="$2" dest=/usr/share/sddm/themes/sushi
+    [ -f "$src/Main.qml" ] || { warn "SDDM theme not found in $src"; return 0; }
+    install -dm755 "$dest" /etc/sddm.conf.d
+    cp -r "$src"/. "$dest"/
+    [ -f "$wall" ] && install -Dm644 "$wall" "$dest/background.png"
+    printf '[Theme]\nCurrent=sushi\nCursorTheme=Adwaita\n' > /etc/sddm.conf.d/20-sushi-theme.conf
+}
+
 # Pre-select the login session in SDDM's greeter: sddm_default_session <.desktop path>
 # (SDDM would otherwise pick whichever it lists first, which can be a broken session)
 sddm_default_session() {
