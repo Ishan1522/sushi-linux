@@ -1,0 +1,13 @@
+[Unit]
+Description=Sushi Linux firewall (default-deny inbound; SSH + Tailscale)
+Wants=network-pre.target
+Before=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/nft -f /etc/sushi/nftables.conf
+ExecStop=/usr/bin/nft delete table inet sushi
+
+[Install]
+WantedBy=multi-user.target

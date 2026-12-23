@@ -1,0 +1,11 @@
+#!/bin/sh
+# Apply Sushi Linux branding. Run by the sushi-brand pacman hook, so it
+# re-applies itself after every `filesystem` upgrade that would revert it.
+S=/usr/share/sushi-release
+rm -f /etc/os-release
+cp "$S/os-release" /etc/os-release
+cp "$S/issue" /etc/issue
+cp "$S/motd" /etc/motd
+if [ -f /etc/default/grub ]; then
+    sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Sushi Linux"/' /etc/default/grub
+fi

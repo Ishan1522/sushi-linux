@@ -1,0 +1,10 @@
+# Add to /etc/pacman.conf (ABOVE [core]) to use the Sushi Linux repo.
+# Local build:
+[sushi]
+SigLevel = Optional TrustAll
+Server = file:///path/to/sushi-linux/repo
+
+# Hosted (e.g. GitHub Pages serving the contents of repo/):
+# [sushi]
+# SigLevel = Optional TrustAll
+# Server = https://<user>.github.io/sushi-linux/$arch

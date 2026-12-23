@@ -1,0 +1,62 @@
+# Maintainer: Sushi Linux
+pkgname=sushi-base
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Sushi Linux base: core tools, the sushi CLI, boot animation, zsh config, zram"
+arch=(x86_64)
+url="https://github.com/Ishan1522/sushi-linux"
+license=(unknown) # TODO: pick a license for the repo, then set it here
+# keep in sync with base/packages.txt (packages/check-deps.sh verifies this)
+depends=(
+    networkmanager
+    openssh
+    git
+    neovim
+    zsh
+    stow
+    base-devel
+    pciutils
+    usbutils
+    man-db
+    man-pages
+    bash-completion
+    zsh-completions
+    zsh-autosuggestions
+    zsh-syntax-highlighting
+    fastfetch
+    btop
+    ripgrep
+    fd
+    zram-generator
+    sushi-release
+)
+makedepends=(gcc)
+
+build() {
+    : "${SUSHI_SRC:=$startdir/../..}"
+    cc $CFLAGS -O2 -o "$srcdir/sushi-splash" "$SUSHI_SRC/sushi.c" -lm
+}
+
+package() {
+    : "${SUSHI_SRC:=$startdir/../..}"
+    local share="$pkgdir/usr/share/sushi-linux"
+
+    install -Dm755 "$SUSHI_SRC/bin/sushi" "$pkgdir/usr/bin/sushi"
+    install -Dm755 "$srcdir/sushi-splash" "$pkgdir/usr/bin/sushi-splash"
+
+    # provisioning scripts + package lists, used by `sushi apply <role>`
+    install -Dm644 "$SUSHI_SRC/lib/common.sh" "$share/lib/common.sh"
+    local role
+    for role in base desktop lite server; do
+        install -Dm755 "$SUSHI_SRC/$role/provision.sh" "$share/$role/provision.sh"
+        install -Dm644 "$SUSHI_SRC/$role/packages.txt" "$share/$role/packages.txt"
+    done
+    cp -r "$SUSHI_SRC/base/etc" "$share/base/etc"
+    cp -r "$SUSHI_SRC/base/dotfiles" "$share/base/dotfiles"
+    cp -r "$SUSHI_SRC/desktop/dotfiles" "$share/desktop/dotfiles"
+    cp -r "$SUSHI_SRC/server/etc" "$share/server/etc"
+
+    install -Dm644 "$SUSHI_SRC/base/etc/zram-generator.conf" "$pkgdir/etc/systemd/zram-generator.conf"
+    # new users get the Sushi zsh config
+    install -Dm644 "$SUSHI_SRC/base/dotfiles/zsh/.zshrc" "$pkgdir/etc/skel/.zshrc"
+}

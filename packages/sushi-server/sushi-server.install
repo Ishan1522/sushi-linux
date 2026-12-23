@@ -1,0 +1,5 @@
+post_install() {
+    echo "sushi-server: enable what you need:"
+    echo "  systemctl enable --now sshd sushi-firewall docker tailscaled"
+    echo "  usermod -aG docker <you>;  tailscale up"
+}

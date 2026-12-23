@@ -1,0 +1,46 @@
+# Maintainer: Sushi Linux
+pkgname=sushi-desktop
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Sushi Linux desktop: Hyprland, SDDM, Waybar and friends"
+arch=(any)
+url="https://github.com/Ishan1522/sushi-linux"
+license=(unknown) # TODO: pick a license for the repo, then set it here
+# keep in sync with desktop/packages.txt (packages/check-deps.sh verifies this)
+depends=(
+    hyprland
+    sddm
+    kitty
+    wofi
+    waybar
+    mako
+    xdg-desktop-portal-hyprland
+    hyprpolkitagent
+    qt5-wayland
+    qt6-wayland
+    mesa
+    vulkan-icd-loader
+    pipewire
+    pipewire-pulse
+    pipewire-alsa
+    wireplumber
+    pavucontrol
+    grim
+    slurp
+    wl-clipboard
+    brightnessctl
+    playerctl
+    noto-fonts
+    noto-fonts-emoji
+    ttf-jetbrains-mono-nerd
+    firefox
+    thunar
+    sushi-base
+)
+
+package() {
+    : "${SUSHI_SRC:=$startdir/../..}"
+    # new users get the Sushi Hyprland + mako config
+    install -Dm644 "$SUSHI_SRC/desktop/dotfiles/hypr/.config/hypr/hyprland.conf" "$pkgdir/etc/skel/.config/hypr/hyprland.conf"
+    install -Dm644 "$SUSHI_SRC/desktop/dotfiles/mako/.config/mako/config" "$pkgdir/etc/skel/.config/mako/config"
+}

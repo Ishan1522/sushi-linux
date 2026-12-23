@@ -1,0 +1,22 @@
+# Maintainer: Sushi Linux
+pkgname=sushi-release
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Sushi Linux branding: os-release, issue, motd, GRUB name"
+arch=(any)
+url="https://github.com/Ishan1522/sushi-linux"
+license=(unknown) # TODO: pick a license for the repo, then set it here
+depends=(filesystem)
+source=(sushi-brand sushi-brand.hook)
+sha256sums=(SKIP SKIP)
+
+package() {
+    : "${SUSHI_SRC:=$startdir/../..}"
+    # filesystem owns /etc/os-release, /etc/issue and /etc/motd, so we can't ship
+    # them directly; ship copies and let the hook install them over the top.
+    install -Dm644 "$SUSHI_SRC/base/etc/os-release" "$pkgdir/usr/share/sushi-release/os-release"
+    install -Dm644 "$SUSHI_SRC/base/etc/issue"      "$pkgdir/usr/share/sushi-release/issue"
+    install -Dm644 "$SUSHI_SRC/base/etc/motd"       "$pkgdir/usr/share/sushi-release/motd"
+    install -Dm755 sushi-brand      "$pkgdir/usr/share/libalpm/scripts/sushi-brand"
+    install -Dm644 sushi-brand.hook "$pkgdir/usr/share/libalpm/hooks/sushi-brand.hook"
+}

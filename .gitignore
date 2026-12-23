@@ -2,3 +2,7 @@ sushi
 *.o
 out/
 iso/work/
+repo/
+packages/*/src/
+packages/*/pkg/
+*.pkg.tar.*

@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = filesystem
+Target = sushi-release
+
+[Action]
+Description = Applying Sushi Linux branding...
+When = PostTransaction
+Exec = /usr/share/libalpm/scripts/sushi-brand
