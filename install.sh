@@ -14,6 +14,8 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/hw.sh
+source "$REPO_DIR/lib/hw.sh"
 
 DISK="${SUSHI_DISK:-}"
 TARGET_HOSTNAME="${SUSHI_HOSTNAME:-}"
@@ -33,12 +35,10 @@ preflight() {
     for cmd in parted pacstrap genfstab arch-chroot lsblk mkfs.ext4 wipefs; do
         command -v "$cmd" >/dev/null || die "missing '$cmd' — run this from the Arch live ISO"
     done
-    if [ -d /sys/firmware/efi ]; then
-        FIRMWARE=uefi
-    else
-        FIRMWARE=bios
-    fi
-    echo "Firmware: ${FIRMWARE^^}"
+    FIRMWARE="$(hw_firmware)"
+    echo ""
+    hw_summary   # also sets REC_ROLE / REC_REASON
+    echo ""
     ping -c1 -W3 archlinux.org >/dev/null 2>&1 || die "no network — connect first (iwctl / ethernet)"
 }
 
@@ -88,7 +88,7 @@ confirm_disk() {
     [ -z "$live" ] || [ "$DISK" != "/dev/$live" ] || die "$DISK is the live installer medium"
     echo ""
     echo "This will COMPLETELY ERASE $DISK. All data will be lost."
-    lsblk "$DISK"
+    hw_disk_report "$DISK"
     [ "${SUSHI_YES:-}" = 1 ] && return 0
     local confirm
     read -rp "Type the disk path exactly ($DISK) to confirm: " confirm
@@ -109,7 +109,11 @@ gather_config() {
     ask TARGET_HOSTNAME "Hostname" "sushi"
     ask TIMEZONE "Timezone" "$(timedatectl show -p Timezone --value 2>/dev/null || echo UTC)"
     ask USER_NAME "Username" "sushi"
-    ask ROLE "Role (base/desktop/lite/server)" "desktop"
+    ask ROLE "Role (base/desktop/lite/server)" "$REC_ROLE"
+    if [ "$ROLE" = desktop ] && [ "$REC_ROLE" = lite ]; then
+        echo "  note: this hardware looks better suited to 'lite' ($REC_REASON)."
+        echo "        continuing with 'desktop' — switch later with: sushi apply lite"
+    fi
     [ -f "$REPO_DIR/$ROLE/provision.sh" ] || die "unknown role '$ROLE'"
     [[ "$USER_NAME" =~ ^[a-z_][a-z0-9_-]*$ ]] || die "invalid username '$USER_NAME'"
     [ -f "/usr/share/zoneinfo/$TIMEZONE" ] || die "unknown timezone '$TIMEZONE'"
@@ -155,18 +159,12 @@ format_and_mount() {
 
 # ---------- system ----------
 
-cpu_ucode() {
-    if grep -q GenuineIntel /proc/cpuinfo; then echo intel-ucode
-    elif grep -q AuthenticAMD /proc/cpuinfo; then echo amd-ucode
-    fi
-}
-
 run_pacstrap() {
     step "pacstrap (this takes a few minutes)"
     local pkgs=(base linux linux-firmware networkmanager sudo vim git zsh stow grub base-devel)
     [ "$FIRMWARE" = uefi ] && pkgs+=(efibootmgr)
     local ucode
-    ucode="$(cpu_ucode)"
+    ucode="$(hw_ucode_pkg)"
     [ -n "$ucode" ] && pkgs+=("$ucode")
     pacstrap -K /mnt "${pkgs[@]}"
     genfstab -U /mnt >> /mnt/etc/fstab

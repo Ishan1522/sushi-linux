@@ -2,6 +2,8 @@
 set -euo pipefail
 # shellcheck source=../lib/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
+# shellcheck source=../lib/hw.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/hw.sh"
 need_root
 
 BASE="$SUSHI_ROOT/base"
@@ -10,6 +12,19 @@ echo "== Sushi Linux: base provision =="
 install_packages() {
     log "installing base packages"
     install_pkgs "$BASE/packages.txt"
+}
+
+install_hardware_extras() {
+    local pkgs=() svcs=() line
+    while read -r line; do [ -n "$line" ] && pkgs+=("$line"); done < <(hw_extra_packages)
+    while read -r line; do [ -n "$line" ] && svcs+=("$line"); done < <(hw_extra_services)
+    if [ "${#pkgs[@]}" -gt 0 ]; then
+        log "hardware-specific packages: ${pkgs[*]}"
+        pacman -S --needed --noconfirm "${pkgs[@]}"
+    fi
+    if [ "${#svcs[@]}" -gt 0 ]; then
+        svc_enable "${svcs[@]}"
+    fi
 }
 
 enable_services() {
@@ -60,6 +75,7 @@ setup_dotfiles() {
 
 main() {
     install_packages
+    install_hardware_extras
     enable_services
     if packaged; then
         log "sushi-base package already provides branding, CLI and dotfiles"

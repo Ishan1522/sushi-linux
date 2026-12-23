@@ -8,6 +8,8 @@ if [ -z "${SUSHI_HOME:-}" ]; then
 fi
 # shellcheck source=../lib/common.sh
 source "$SUSHI_HOME/lib/common.sh"
+# shellcheck source=../lib/hw.sh
+source "$SUSHI_HOME/lib/hw.sh"
 
 roles() {
     local d
@@ -21,6 +23,7 @@ usage() {
 sushi — manage this Sushi Linux machine
 
   sushi info              show machine info
+  sushi doctor            check this machine against its hardware and suggest fixes
   sushi apply <role>      provision a role ($(roles | tr '\n' ' '))
   sushi update            update all packages (pacman -Syu)
   sushi self-update       pull the latest Sushi Linux scripts and re-run base
@@ -33,11 +36,64 @@ as_root() {
     if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi
 }
 
+pkg_installed() { pacman -Qq "$1" >/dev/null 2>&1; }
+
+cmd_doctor() {
+    local problems=0
+    ok()   { printf '  \033[32mok\033[0m    %s\n' "$*"; }
+    bad()  { printf '  \033[33mwarn\033[0m  %s\n' "$*"; problems=$((problems + 1)); }
+
+    hw_summary
+    echo ""
+    echo "Checks:"
+
+    # microcode
+    local uc; uc="$(hw_ucode_pkg)"
+    if [ -n "$uc" ]; then
+        if pkg_installed "$uc"; then ok "CPU microcode ($uc) installed"
+        else bad "CPU microcode missing — sudo pacman -S $uc && sudo grub-mkconfig -o /boot/grub/grub.cfg"; fi
+    fi
+
+    # desktop vs hardware
+    hw_recommend
+    if pkg_installed hyprland && [ "$REC_ROLE" = lite ]; then
+        bad "Hyprland is installed but this hardware looks better suited to lite ($REC_REASON) — try: sushi apply lite"
+    elif pkg_installed hyprland; then ok "Hyprland suits this hardware"
+    fi
+    if pkg_installed hyprland && [ "$(hw_gpu_best | awk '{print $1}')" = nvidia ]; then
+        bad "NVIDIA + Hyprland: nouveau works, but the proprietary driver needs manual setup (Arch wiki: Hyprland#NVIDIA)"
+    fi
+
+    # guest tools / laptop extras
+    local p
+    while read -r p; do
+        [ -n "$p" ] || continue
+        if pkg_installed "$p"; then ok "$p installed"; else bad "$p missing — sudo pacman -S $p"; fi
+    done < <(hw_extra_packages)
+
+    # failed units
+    local failed; failed="$(systemctl --failed --no-legend 2>/dev/null | wc -l)"
+    if [ "$failed" -eq 0 ]; then ok "no failed systemd units"
+    else bad "$failed failed systemd unit(s) — systemctl --failed"; fi
+
+    # disk space
+    local used; used="$(df --output=pcent / | tail -n1 | tr -dc '0-9')"
+    if [ "${used:-0}" -ge 90 ]; then bad "root filesystem is ${used}% full"; else ok "root filesystem ${used}% used"; fi
+
+    # network
+    if ip route show default 2>/dev/null | grep -q default; then ok "default route present"
+    else bad "no default route (no network)"; fi
+
+    echo ""
+    if [ "$problems" -eq 0 ]; then echo "All good."; else echo "$problems thing(s) worth a look."; fi
+}
+
 cmd="${1:-help}"
 [ $# -gt 0 ] && shift
 
 case "$cmd" in
     info) machine_info ;;
+    doctor) cmd_doctor ;;
     apply)
         role="${1:-}"
         [ -n "$role" ] || { usage; exit 2; }
