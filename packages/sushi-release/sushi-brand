@@ -18,6 +18,8 @@ if [ -f /etc/default/grub ]; then
     set_var GRUB_COLOR_NORMAL '"light-gray/black"'
     set_var GRUB_COLOR_HIGHLIGHT '"light-red/black"'
     set_var GRUB_GFXMODE '"auto"'
+    # hide the per-firmware-entry "(EFI BootNext)" clutter in the menu
+    [ -f /etc/grub.d/31_efi_bootnext ] && chmod -x /etc/grub.d/31_efi_bootnext
     # refresh the menu on an already-booting system (the installer runs grub-mkconfig itself)
     if [ -f /boot/grub/grub.cfg ] && command -v grub-mkconfig >/dev/null 2>&1; then
         grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 || true

@@ -99,6 +99,15 @@ machine_info() {
 # True when the sushi-* packages already provided branding, the CLI and dotfiles.
 packaged() { [ "${SUSHI_PACKAGED:-0}" = 1 ]; }
 
+# Newer GRUB adds one "(EFI BootNext)" menu entry per firmware boot entry
+# (BootManagerMenuApp, the disk, the DVD, ...). That's clutter; turn the generator
+# off by removing its executable bit (GRUB's documented way to disable a grub.d script).
+# "UEFI Firmware Settings" comes from a different script and stays.
+disable_grub_bootnext() {
+    [ -f /etc/grub.d/31_efi_bootnext ] && chmod -x /etc/grub.d/31_efi_bootnext
+    return 0
+}
+
 # set_grub_var NAME VALUE — set (or replace, even if commented out) a line in /etc/default/grub
 set_grub_var() {
     local name="$1" value="$2"

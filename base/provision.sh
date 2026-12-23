@@ -45,6 +45,11 @@ apply_branding() {
     if [ -f /etc/default/grub ]; then
         sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Sushi"/' /etc/default/grub
         theme_grub
+        disable_grub_bootnext
+        # refresh the menu on an already-booting system (the installer runs grub-mkconfig itself)
+        if [ -f /boot/grub/grub.cfg ] && command -v grub-mkconfig >/dev/null 2>&1; then
+            grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 || warn "grub-mkconfig failed"
+        fi
     fi
 }
 

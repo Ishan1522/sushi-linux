@@ -4,6 +4,7 @@ Operation = Upgrade
 Type = Package
 Target = filesystem
 Target = sushi-release
+Target = grub
 
 [Action]
 Description = Applying Sushi Linux branding...

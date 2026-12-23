@@ -62,6 +62,13 @@ hw_machine_kind() {
     fi
 }
 
+# True if ttyS0 is a real UART (QEMU/Proxmox "serial0"). type 0 = no port present.
+hw_has_serial_console() {
+    local t
+    t="$(cat /sys/class/tty/ttyS0/type 2>/dev/null)" || return 1
+    [ -n "$t" ] && [ "$t" != 0 ]
+}
+
 hw_has_wifi() {
     compgen -G '/sys/class/net/*/wireless' >/dev/null
 }
@@ -227,6 +234,8 @@ hw_extra_services() {
         oracle) echo vboxservice ;;
     esac
     if hw_is_laptop; then echo power-profiles-daemon; fi
+    # a login on the VM's serial port: gives Proxmox's xterm.js console (with copy/paste)
+    if hw_is_vm && hw_has_serial_console; then echo serial-getty@ttyS0; fi
 }
 
 hw_summary() {
