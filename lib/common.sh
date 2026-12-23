@@ -48,7 +48,18 @@ stow_as_user() {
         return 0
     fi
     home="$(getent passwd "$user" | cut -d: -f6)"
-    runuser -u "$user" -- stow --restow -d "$dir" -t "$home" "$@"
+    # Make ~/.config (and friends) real directories. Otherwise stow "folds" the first
+    # package into a single ~/.config symlink, and every later package from another
+    # stow dir fails with "existing target is not owned by stow". Heal a link left
+    # behind by an older run too.
+    local d
+    for d in .config .local .local/share; do
+        if [ -L "$home/$d" ]; then runuser -u "$user" -- rm "$home/$d"; fi
+        runuser -u "$user" -- mkdir -p "$home/$d"
+    done
+    if ! runuser -u "$user" -- stow --restow -d "$dir" -t "$home" "$@"; then
+        warn "could not link dotfiles ($*) — a file in $home is in the way; the rest of setup continues"
+    fi
 }
 
 add_user_to_group() {
