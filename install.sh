@@ -69,9 +69,16 @@ pick_disk() {
     [ "${#names[@]}" -gt 0 ] || die "no installable disks found"
     echo "Available disks:"
     for i in "${!names[@]}"; do echo "  $((i + 1))) ${labels[$i]}"; done
-    read -rp "Install to which disk? [1-${#names[@]}]: " i
-    [[ "$i" =~ ^[0-9]+$ ]] && [ "$i" -ge 1 ] && [ "$i" -le "${#names[@]}" ] || die "invalid choice"
-    DISK="${names[$((i - 1))]}"
+    read -rp "Install to which disk? (number or path, e.g. 1 or ${names[0]}): " i
+    if [[ "$i" =~ ^[0-9]+$ ]] && [ "$i" -ge 1 ] && [ "$i" -le "${#names[@]}" ]; then
+        DISK="${names[$((i - 1))]}"
+    else
+        local n
+        for n in "${names[@]}"; do
+            [ "$n" = "$i" ] && DISK="$n"
+        done
+        [ -n "$DISK" ] || die "invalid choice: $i"
+    fi
 }
 
 confirm_disk() {
