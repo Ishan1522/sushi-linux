@@ -1,0 +1,71 @@
+/* Sushi Linux Waybar: nori green, rice white, salmon accents */
+* {
+  font-family: "JetBrainsMono Nerd Font", "Noto Sans", "Noto Color Emoji", sans-serif;
+  font-size: 13px;
+  border: none;
+  border-radius: 0;
+  min-height: 0;
+}
+
+window#waybar {
+  background: rgba(13, 31, 23, 0.92);
+  color: #e8e8e8;
+  border-bottom: 2px solid #ff8c69;
+}
+
+#workspaces button {
+  padding: 0 9px;
+  margin: 4px 2px;
+  color: #8fbf9f;
+  background: transparent;
+  border-radius: 6px;
+}
+
+#workspaces button:hover {
+  background: rgba(255, 140, 105, 0.25);
+  color: #e8e8e8;
+}
+
+#workspaces button.active {
+  background: #ff8c69;
+  color: #0d1f17;
+  font-weight: bold;
+}
+
+#window {
+  color: #8fbf9f;
+  padding: 0 10px;
+}
+
+#clock {
+  color: #ff8c69;
+  font-weight: bold;
+}
+
+#custom-sushi,
+#pulseaudio,
+#network,
+#cpu,
+#memory,
+#battery,
+#tray {
+  padding: 0 10px;
+  margin: 4px 2px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+#custom-sushi {
+  background: transparent;
+  font-size: 16px;
+}
+
+#battery.warning { color: #f0c674; }
+#battery.critical { color: #ff5f5f; }
+#network.disconnected,
+#pulseaudio.muted { color: #ff5f5f; }
+
+tooltip {
+  background: #0d1f17;
+  border: 1px solid #ff8c69;
+}

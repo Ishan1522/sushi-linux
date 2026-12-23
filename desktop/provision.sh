@@ -31,7 +31,7 @@ install_gpu_drivers() {
 
 setup_dotfiles() {
     log "linking desktop dotfiles"
-    stow_as_user "$DESKTOP/dotfiles" hypr mako
+    stow_as_user "$DESKTOP/dotfiles" hypr mako waybar
 }
 
 setup_session() {
