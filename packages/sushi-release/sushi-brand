@@ -8,4 +8,18 @@ cp "$S/issue" /etc/issue
 cp "$S/motd" /etc/motd
 if [ -f /etc/default/grub ]; then
     sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Sushi Linux"/' /etc/default/grub
+    mkdir -p /boot/grub/themes/sushi
+    cp "$S/grub-theme/theme.txt" /boot/grub/themes/sushi/theme.txt
+    set_var() {
+        sed -i -e "/^#\\?$1=/d" /etc/default/grub
+        printf '%s=%s\n' "$1" "$2" >> /etc/default/grub
+    }
+    set_var GRUB_THEME '"/boot/grub/themes/sushi/theme.txt"'
+    set_var GRUB_COLOR_NORMAL '"light-gray/black"'
+    set_var GRUB_COLOR_HIGHLIGHT '"light-red/black"'
+    set_var GRUB_GFXMODE '"auto"'
+    # refresh the menu on an already-booting system (the installer runs grub-mkconfig itself)
+    if [ -f /boot/grub/grub.cfg ] && command -v grub-mkconfig >/dev/null 2>&1; then
+        grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 || true
+    fi
 fi

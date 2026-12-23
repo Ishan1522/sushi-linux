@@ -17,6 +17,7 @@ package() {
     install -Dm644 "$SUSHI_SRC/base/etc/os-release" "$pkgdir/usr/share/sushi-release/os-release"
     install -Dm644 "$SUSHI_SRC/base/etc/issue"      "$pkgdir/usr/share/sushi-release/issue"
     install -Dm644 "$SUSHI_SRC/base/etc/motd"       "$pkgdir/usr/share/sushi-release/motd"
+    install -Dm644 "$SUSHI_SRC/base/etc/grub-theme/theme.txt" "$pkgdir/usr/share/sushi-release/grub-theme/theme.txt"
     install -Dm755 sushi-brand      "$pkgdir/usr/share/libalpm/scripts/sushi-brand"
     install -Dm644 sushi-brand.hook "$pkgdir/usr/share/libalpm/hooks/sushi-brand.hook"
 }

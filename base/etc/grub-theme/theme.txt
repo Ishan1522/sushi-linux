@@ -1,0 +1,41 @@
+# Sushi Linux GRUB theme (text-only: no image assets needed)
+desktop-color: "#0d1f17"
+title-text: "Sushi Linux"
+title-color: "#ff8c69"
+title-font: "Unifont Regular 16"
+message-color: "#cfcfcf"
+
++ boot_menu {
+    left = 25%
+    top = 28%
+    width = 50%
+    height = 48%
+    item_color = "#d8d8d8"
+    selected_item_color = "#ff8c69"
+    item_font = "Unifont Regular 16"
+    selected_item_font = "Unifont Regular 16"
+    item_height = 28
+    item_spacing = 6
+    scrollbar = false
+}
+
++ label {
+    id = "__timeout__"
+    left = 25%
+    top = 82%
+    width = 50%
+    align = "center"
+    color = "#8fbf9f"
+    font = "Unifont Regular 16"
+    text = "Booting in %d seconds"
+}
+
++ label {
+    left = 0
+    top = 94%
+    width = 100%
+    align = "center"
+    color = "#5a7a68"
+    font = "Unifont Regular 16"
+    text = "enter: boot   e: edit   c: command line"
+}

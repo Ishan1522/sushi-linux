@@ -86,3 +86,10 @@ machine_info() {
 
 # True when the sushi-* packages already provided branding, the CLI and dotfiles.
 packaged() { [ "${SUSHI_PACKAGED:-0}" = 1 ]; }
+
+# set_grub_var NAME VALUE — set (or replace, even if commented out) a line in /etc/default/grub
+set_grub_var() {
+    local name="$1" value="$2"
+    sed -i -e "/^#\?${name}=/d" /etc/default/grub
+    printf '%s=%s\n' "$name" "$value" >> /etc/default/grub
+}

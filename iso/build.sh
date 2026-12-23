@@ -24,6 +24,31 @@ sed -i \
     -e 's/^iso_application=.*/iso_application="Sushi Linux Live\/Installer"/' \
     "$P/profiledef.sh"
 
+# boot menus: rename Arch -> Sushi everywhere the menus mention it, and recolour
+grep -rlI 'Arch Linux' "$P/syslinux" "$P/grub" "$P/efiboot" 2>/dev/null \
+    | xargs -r sed -i 's/Arch Linux/Sushi Linux/g'
+# GRUB (menu colours may be set after the entries; GRUB draws the menu afterwards)
+cat >> "$P/grub/grub.cfg" <<'GRUB_THEME_EOF'
+
+# --- Sushi Linux theme ---
+set menu_color_normal=light-gray/black
+set menu_color_highlight=black/light-red
+set color_normal=light-gray/black
+set color_highlight=black/light-red
+GRUB_THEME_EOF
+# syslinux (BIOS): salmon title + highlight
+cat >> "$P/syslinux/archiso_head.cfg" <<'SYSLINUX_THEME_EOF'
+
+MENU COLOR border       30;41   #00000000 #00000000 none
+MENU COLOR title        1;31;40 #ff8c69   #00000000 none
+MENU COLOR sel          7;37;41 #0d1f17   #ff8c69   all
+MENU COLOR unsel        37;40   #d8d8d8   #00000000 none
+MENU COLOR help         37;40   #8fbf9f   #00000000 none
+MENU COLOR timeout_msg  37;40   #8fbf9f   #00000000 none
+MENU COLOR timeout      1;37;40 #ff8c69   #00000000 none
+MENU COLOR tabmsg       31;40   #8fbf9f   #00000000 none
+SYSLINUX_THEME_EOF
+
 # packages
 grep -vE '^[[:space:]]*(#|$)' "$REPO/iso/packages.extra" >> "$P/packages.x86_64"
 

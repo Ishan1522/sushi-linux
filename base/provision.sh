@@ -29,7 +29,17 @@ apply_branding() {
     install -Dm644 "$BASE/etc/zram-generator.conf" /etc/systemd/zram-generator.conf
     if [ -f /etc/default/grub ]; then
         sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Sushi Linux"/' /etc/default/grub
+        theme_grub
     fi
+}
+
+# Install the Sushi GRUB theme and colours. Takes effect on the next grub-mkconfig.
+theme_grub() {
+    install -Dm644 "$BASE/etc/grub-theme/theme.txt" /boot/grub/themes/sushi/theme.txt
+    set_grub_var GRUB_THEME '"/boot/grub/themes/sushi/theme.txt"'
+    set_grub_var GRUB_COLOR_NORMAL '"light-gray/black"'
+    set_grub_var GRUB_COLOR_HIGHLIGHT '"light-red/black"'
+    set_grub_var GRUB_GFXMODE '"auto"'
 }
 
 install_tools() {
