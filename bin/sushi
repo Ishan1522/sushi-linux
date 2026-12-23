@@ -1,0 +1,58 @@
+#!/bin/bash
+set -euo pipefail
+
+# /opt/sushi-linux is the git checkout the installer leaves behind;
+# /usr/share/sushi-linux is what the sushi-base package ships.
+if [ -z "${SUSHI_HOME:-}" ]; then
+    if [ -d /opt/sushi-linux ]; then SUSHI_HOME=/opt/sushi-linux; else SUSHI_HOME=/usr/share/sushi-linux; fi
+fi
+# shellcheck source=../lib/common.sh
+source "$SUSHI_HOME/lib/common.sh"
+
+roles() {
+    local d
+    for d in "$SUSHI_HOME"/*/provision.sh; do
+        basename "$(dirname "$d")"
+    done
+}
+
+usage() {
+    cat <<USAGE
+sushi — manage this Sushi Linux machine
+
+  sushi info              show machine info
+  sushi apply <role>      provision a role ($(roles | tr '\n' ' '))
+  sushi update            update all packages (pacman -Syu)
+  sushi self-update       pull the latest Sushi Linux scripts and re-run base
+  sushi splash [N]        play the boot animation (N frames, default: forever)
+  sushi version
+USAGE
+}
+
+as_root() {
+    if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi
+}
+
+cmd="${1:-help}"
+[ $# -gt 0 ] && shift
+
+case "$cmd" in
+    info) machine_info ;;
+    apply)
+        role="${1:-}"
+        [ -n "$role" ] || { usage; exit 2; }
+        [ -x "$SUSHI_HOME/$role/provision.sh" ] || die "unknown role '$role' (have: $(roles | tr '\n' ' '))"
+        as_root env SUSHI_USER="${SUDO_USER:-$USER}" "$SUSHI_HOME/$role/provision.sh"
+        ;;
+    update) as_root pacman -Syu ;;
+    self-update)
+        git -C "$SUSHI_HOME" pull --ff-only
+        as_root env SUSHI_USER="${SUDO_USER:-$USER}" "$SUSHI_HOME/base/provision.sh"
+        ;;
+    splash)
+        if [ -n "${1:-}" ]; then sushi-splash --frames "$1"; else sushi-splash; fi
+        ;;
+    version) (. /etc/os-release; echo "$PRETTY_NAME ($(git -C "$SUSHI_HOME" rev-parse --short HEAD 2>/dev/null || echo unknown))") ;;
+    help|-h|--help) usage ;;
+    *) usage; exit 2 ;;
+esac
