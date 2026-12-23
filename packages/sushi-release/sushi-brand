@@ -7,7 +7,7 @@ cp "$S/os-release" /etc/os-release
 cp "$S/issue" /etc/issue
 cp "$S/motd" /etc/motd
 if [ -f /etc/default/grub ]; then
-    sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Sushi Linux"/' /etc/default/grub
+    sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Sushi"/' /etc/default/grub
     mkdir -p /boot/grub/themes/sushi
     cp "$S/grub-theme/theme.txt" /boot/grub/themes/sushi/theme.txt
     set_var() {

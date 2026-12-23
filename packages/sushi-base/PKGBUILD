@@ -59,4 +59,6 @@ package() {
     install -Dm644 "$SUSHI_SRC/base/etc/zram-generator.conf" "$pkgdir/etc/systemd/zram-generator.conf"
     # new users get the Sushi zsh config
     install -Dm644 "$SUSHI_SRC/base/dotfiles/zsh/.zshrc" "$pkgdir/etc/skel/.zshrc"
+    install -Dm644 "$SUSHI_SRC/base/dotfiles/fastfetch/.config/fastfetch/config.jsonc" "$pkgdir/etc/skel/.config/fastfetch/config.jsonc"
+    install -Dm644 "$SUSHI_SRC/base/dotfiles/fastfetch/.config/fastfetch/sushi.txt" "$pkgdir/etc/skel/.config/fastfetch/sushi.txt"
 }

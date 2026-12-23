@@ -20,11 +20,16 @@ autoload -Uz compinit && compinit
 zstyle ':completion:*' menu select
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'
 
-# prompt:  🍣 user@host ~/dir (git-branch) ❯
+# prompt:  🍣 user@host ~/dir (git-branch) ❯   (plain ASCII on the Linux text console,
+# which has no emoji font)
 autoload -Uz vcs_info
 precmd() { vcs_info }
 zstyle ':vcs_info:git:*' formats ' (%b)'
-PROMPT='🍣 %F{green}%n@%m%f %F{blue}%~%f%F{yellow}${vcs_info_msg_0_}%f %(?.%F{green}.%F{red})❯%f '
+if [[ $TERM == linux ]]; then
+    PROMPT='%F{green}%n@%m%f %F{blue}%~%f%F{yellow}${vcs_info_msg_0_}%f %(?.%F{green}.%F{red})>%f '
+else
+    PROMPT='🍣 %F{green}%n@%m%f %F{blue}%~%f%F{yellow}${vcs_info_msg_0_}%f %(?.%F{green}.%F{red})❯%f '
+fi
 
 # aliases
 alias ll='ls -lah --color=auto'

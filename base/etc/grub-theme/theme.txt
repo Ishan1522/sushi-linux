@@ -22,7 +22,7 @@ message-color: "#cfcfcf"
 + label {
     id = "__timeout__"
     left = 25%
-    top = 82%
+    top = 80%
     width = 50%
     align = "center"
     color = "#8fbf9f"
@@ -32,7 +32,7 @@ message-color: "#cfcfcf"
 
 + label {
     left = 0
-    top = 94%
+    top = 90%
     width = 100%
     align = "center"
     color = "#5a7a68"

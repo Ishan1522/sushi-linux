@@ -1,5 +1,5 @@
 
-   🍣  Sushi Linux live installer
+   Sushi Linux live installer
 
    1. connect to the network   (ethernet just works; wifi: iwctl)
    2. run:  sushi-install

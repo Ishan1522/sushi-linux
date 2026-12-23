@@ -3,4 +3,4 @@
 if [ "$(tty)" = /dev/tty1 ] && command -v sushi-splash >/dev/null; then
     sushi-splash --frames 90
 fi
-echo "🍣 Sushi Linux live — run: sushi-install"
+echo "Sushi Linux live - run: sushi-install"

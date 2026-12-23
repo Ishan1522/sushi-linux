@@ -28,7 +28,7 @@ apply_branding() {
     install -Dm644 "$BASE/etc/motd" /etc/motd
     install -Dm644 "$BASE/etc/zram-generator.conf" /etc/systemd/zram-generator.conf
     if [ -f /etc/default/grub ]; then
-        sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Sushi Linux"/' /etc/default/grub
+        sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Sushi"/' /etc/default/grub
         theme_grub
     fi
 }
@@ -55,7 +55,7 @@ install_tools() {
 
 setup_dotfiles() {
     log "linking dotfiles"
-    stow_as_user "$BASE/dotfiles" zsh
+    stow_as_user "$BASE/dotfiles" zsh fastfetch
 }
 
 main() {
