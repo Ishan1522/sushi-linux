@@ -30,6 +30,8 @@ tracks what has been built, and the bugs found by actually installing it.
   fallback for under 3 GB RAM or no GPU. Shared assets (wallpapers, SDDM theme) live in `assets/`.
 - **Wi-Fi in the installer**: if offline, it finds the Wi-Fi adapter, lists networks, asks for the name and
   password, and saves the connection on the installed system so it joins on first boot.
+- **Live ISO**: `iso/docker-build.sh` builds `sushi-linux-<date>-x86_64.iso` in an Arch container (in RAM, any
+  host with Docker). It boots to a Sushi menu, shows the maki roll, and offers to start the installer.
 - **Effects tiers**: blur, shadows and animations are on only when the hardware can afford
   them (`full`), and off on old or virtual GPUs (`light`). `sushi effects full|light|auto`
   overrides it.
@@ -69,7 +71,8 @@ tracks what has been built, and the bugs found by actually installing it.
 | `hyprland` role: Hyprland + Waybar on a VirGL display | works, including after a reboot through the SDDM login |
 | `desktop` role (KDE Plasma) on a VirGL display | works: Sushi SDDM theme, themed taskbar, wallpaper picker, Firefox, VS Code, Discover, power menu |
 | `lite` (XFCE) role | not yet tested |
-| Packaged install path / live ISO build | not yet tested (needs an Arch host) |
+| Live ISO build | builds (1.3 GB; BIOS + UEFI boot entries, installer bundled); not yet booted |
+| Packaged install path | not yet tested (needs an Arch host) |
 | Real hardware | not yet tested |
 
 ### Known gaps

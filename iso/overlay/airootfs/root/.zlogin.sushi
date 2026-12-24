@@ -1,6 +1,11 @@
 
 # --- Sushi Linux live ISO ---
-if [ "$(tty)" = /dev/tty1 ] && command -v sushi-splash >/dev/null; then
-    sushi-splash --frames 90
+if [ "$(tty)" = /dev/tty1 ]; then
+    command -v sushi-splash >/dev/null && sushi-splash --frames 90
+    echo ""
+    echo "  Sushi Linux installer"
+    echo "  Press Enter to start, or Ctrl+C to get a shell (run: sushi-install later)."
+    read -r _ && sushi-install
+else
+    echo "Sushi Linux live - run: sushi-install"
 fi
-echo "Sushi Linux live - run: sushi-install"
