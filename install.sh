@@ -10,6 +10,7 @@
 #   SUSHI_PASSWORD=...   SUSHI_YES=1   (skip the "type the disk path" confirmation)
 #   SUSHI_WIFI_SSID=...  SUSHI_WIFI_PASS=...   join this Wi-Fi network now (if offline) and
 #                        keep it saved on the installed system
+#   SUSHI_SPLASH=0       skip the Sushi boot splash (Plymouth) on the desktop role
 #   SUSHI_FS=btrfs|ext4  root filesystem (default btrfs: snapshots + rollback)
 #   SUSHI_REPO_URL=...   pacman repo to install the sushi-* packages from
 #                        (default: ./repo if it exists — see `make packages`;
@@ -360,6 +361,40 @@ SNAP_EOF
     arch-chroot /mnt snapper --no-dbus -c root create -d "fresh install" || warn "could not create the first snapshot"
 }
 
+# Boot splash (Plymouth) for the desktop role. Guarded: the hook is added, the initramfs is
+# rebuilt and checked, and if the image does not actually contain plymouth the old hooks are
+# restored and `splash` is not put on the kernel command line. SUSHI_SPLASH=0 skips it.
+setup_splash() {
+    [ "${SUSHI_SPLASH:-1}" = 0 ] && return 0
+    [ "$ROLE" = desktop ] || return 0
+    [ -d /mnt/usr/share/plymouth/themes/sushi-neon ] || { warn "Sushi boot splash not installed; skipping"; return 0; }
+    step "setting up the boot splash"
+    if arch-chroot /mnt bash -s <<'SPLASH_EOF'
+set -euo pipefail
+pacman -S --needed --noconfirm plymouth
+cp /etc/mkinitcpio.conf /etc/mkinitcpio.conf.pre-splash
+if grep -q '^HOOKS=.* systemd ' /etc/mkinitcpio.conf; then
+    sed -i '/^HOOKS=/ s/ systemd / systemd plymouth /' /etc/mkinitcpio.conf
+else
+    sed -i '/^HOOKS=/ s/ udev / udev plymouth /' /etc/mkinitcpio.conf
+fi
+grep -q '^HOOKS=.* plymouth ' /etc/mkinitcpio.conf
+plymouth-set-default-theme sushi-neon
+mkinitcpio -P
+for img in /boot/initramfs-*.img; do
+    case "$img" in *fallback*) continue ;; esac
+    lsinitcpio "$img" | grep -q 'plymouth' || exit 1
+done
+sed -i '/^GRUB_CMDLINE_LINUX_DEFAULT=/ { /splash/! s/"$/ splash"/ }' /etc/default/grub
+SPLASH_EOF
+    then
+        :
+    else
+        warn "boot splash setup failed; restoring the plain boot (the system itself is fine)"
+        arch-chroot /mnt bash -c '[ -f /etc/mkinitcpio.conf.pre-splash ] && cp /etc/mkinitcpio.conf.pre-splash /etc/mkinitcpio.conf; mkinitcpio -P' || warn "could not rebuild the initramfs"
+    fi
+}
+
 install_bootloader() {
     step "installing GRUB ($FIRMWARE)"
     if [ "$FIRMWARE" = uefi ]; then
@@ -394,6 +429,7 @@ main() {
     save_wifi
     provision
     setup_snapshots
+    setup_splash
     install_bootloader
     cleanup
 }

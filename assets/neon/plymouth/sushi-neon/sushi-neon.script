@@ -1,0 +1,171 @@
+# Boot splash: the sign lights up as boot progresses, while sushi rides a belt below it.
+# Art is drawn for a 1080-pixel-high screen and scaled to the real one.
+
+W = Window.GetWidth();
+H = Window.GetHeight();
+S = H / 1080;
+
+Window.SetBackgroundTopColor(0.020, 0.051, 0.063);
+Window.SetBackgroundBottomColor(0.043, 0.125, 0.153);
+
+fun load(name) {
+    image = Image(name);
+    return image.Scale(Math.Int(image.GetWidth() * S), Math.Int(image.GetHeight() * S));
+}
+
+# --- Sign ---
+sign_x = Math.Int(W / 2 - 210 * S);
+sign_y = Math.Int(70 * S);
+
+fun layer(name, z, opacity) {
+    sprite = Sprite(load(name));
+    sprite.SetPosition(sign_x, sign_y, z);
+    sprite.SetOpacity(opacity);
+    return sprite;
+}
+
+layer_off   = layer("sign-off.png", 1, 1);
+layer_frame = layer("sign-frame.png", 2, 0);
+layer_one   = layer("sign-1.png", 3, 0);
+layer_two   = layer("sign-2.png", 3, 0);
+
+# --- Belt ---
+belt_y = Math.Int(890 * S);
+belt_image = Image("belt.png");
+belt = Sprite(belt_image.Scale(W, Math.Int(64 * S)));
+belt.SetPosition(0, belt_y, 1);
+
+for (i = 0; i < 4; i++)
+    plate_image[i] = load("plate-" + (i + 1) + ".png");
+
+# Enough plates to cover the screen plus one waiting off the edge.
+gap = 300 * S;
+plate_count = Math.Int(W / gap) + 2;
+for (i = 0; i < plate_count; i++)
+    plate[i] = Sprite(plate_image[i % 4]);
+
+# --- State ---
+leaving = Plymouth.GetMode() == "shutdown" || Plymouth.GetMode() == "reboot";
+progress = 0;
+seconds = 0;
+tick = 0;
+asking = 0;
+
+fun on_progress(duration, value) {
+    progress = value;
+    seconds = duration;
+}
+Plymouth.SetBootProgressFunction(on_progress);
+
+# A tube stutters for about a second after it is switched on, then holds steady.
+fun tube(age) {
+    if (age < 0) return 0;
+    if (age > 50) return 1;
+    beat = Math.Int(age / 4);
+    if (beat == 1 || beat == 2 || beat == 5 || beat == 8) return 0.15;
+    return 0.9;
+}
+
+# Each tube starts on boot progress or a time limit, so the sign finishes even
+# when Plymouth has no earlier boot to estimate progress from.
+one_at = -1;
+two_at = -1;
+
+fun refresh() {
+    tick++;
+
+    if (leaving) {
+        layer_frame.SetOpacity(1);
+        layer_one.SetOpacity(1 - tube(tick - 60));
+        layer_two.SetOpacity(1 - tube(tick - 20));
+    } else {
+        if (one_at < 0 && (progress > 0.3 || seconds > 2)) one_at = tick;
+        if (two_at < 0 && one_at > 0 && tick - one_at > 40 && (progress > 0.6 || seconds > 5)) two_at = tick;
+        layer_frame.SetOpacity(tube(tick - 10));
+        if (one_at > 0) layer_one.SetOpacity(tube(tick - one_at));
+        if (two_at > 0) layer_two.SetOpacity(tube(tick - two_at));
+    }
+
+    span = plate_count * gap;
+    for (i = 0; i < plate_count; i++) {
+        x = (i * gap + tick * 2 * S) % span - gap / 2;
+        plate[i].SetPosition(Math.Int(x), belt_y - Math.Int(80 * S), 4);
+        plate[i].SetOpacity(1 - asking);
+    }
+}
+Plymouth.SetRefreshFunction(refresh);
+
+# --- Disk password: plates clear off and each typed character is a piece of salmon roe ---
+entry_image = load("entry.png");
+roe_image = load("roe.png");
+entry = Sprite(entry_image);
+entry_x = Math.Int(W / 2 - entry_image.GetWidth() / 2);
+entry_y = Math.Int(790 * S);
+entry.SetPosition(entry_x, entry_y, 10);
+entry.SetOpacity(0);
+label = Sprite();
+answer = Sprite();
+message = Sprite();
+roe_max = 17;
+for (i = 0; i < roe_max; i++) {
+    roe[i] = Sprite(roe_image);
+    roe[i].SetPosition(entry_x + Math.Int((62 + i * 26) * S), entry_y + Math.Int(21 * S), 11);
+    roe[i].SetOpacity(0);
+}
+font = "Sans " + Math.Int(15 * S + 0.5);
+
+fun show_entry(prompt) {
+    asking = 1;
+    entry.SetOpacity(1);
+    text = Image.Text(prompt, 0.95, 0.98, 0.98, 1, font);
+    label.SetImage(text);
+    label.SetPosition(Math.Int(W / 2 - text.GetWidth() / 2), entry_y - Math.Int(38 * S), 10);
+    label.SetOpacity(1);
+}
+
+fun on_password(prompt, bullets) {
+    show_entry(prompt);
+    answer.SetOpacity(0);
+    for (i = 0; i < roe_max; i++) roe[i].SetOpacity(i < bullets);
+}
+Plymouth.SetDisplayPasswordFunction(on_password);
+
+fun on_question(prompt, typed) {
+    show_entry(prompt);
+    for (i = 0; i < roe_max; i++) roe[i].SetOpacity(0);
+    answer.SetImage(Image.Text(typed, 0.95, 0.98, 0.98, 1, font));
+    answer.SetPosition(entry_x + Math.Int(62 * S), entry_y + Math.Int(20 * S), 11);
+    answer.SetOpacity(1);
+}
+Plymouth.SetDisplayQuestionFunction(on_question);
+
+fun on_normal() {
+    asking = 0;
+    entry.SetOpacity(0);
+    label.SetOpacity(0);
+    answer.SetOpacity(0);
+    for (i = 0; i < roe_max; i++) roe[i].SetOpacity(0);
+}
+Plymouth.SetDisplayNormalFunction(on_normal);
+
+# --- System messages, such as a disk check ---
+fun on_message(text) {
+    image = Image.Text(text, 1, 0.76, 0.27, 1, font);
+    message.SetImage(image);
+    message.SetPosition(Math.Int(W / 2 - image.GetWidth() / 2), Math.Int(1000 * S), 10);
+    message.SetOpacity(1);
+}
+Plymouth.SetMessageFunction(on_message);
+
+fun on_hide_message(text) {
+    message.SetOpacity(0);
+}
+Plymouth.SetHideMessageFunction(on_hide_message);
+
+fun on_quit() {
+    if (leaving) return;
+    layer_frame.SetOpacity(1);
+    layer_one.SetOpacity(1);
+    layer_two.SetOpacity(1);
+}
+Plymouth.SetQuitFunction(on_quit);

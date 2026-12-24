@@ -41,3 +41,4 @@ wireplumber
 xdg-user-dirs
 mesa
 vulkan-icd-loader
+plymouth

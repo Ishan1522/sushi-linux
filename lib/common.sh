@@ -167,6 +167,27 @@ install_sddm_theme() {
     printf '[Theme]\nCurrent=sushi\nCursorTheme=Adwaita\n' > /etc/sddm.conf.d/20-sushi-theme.conf
 }
 
+# Copy the Sushi Neon theme (colours, wallpaper, Plasma look-and-feel, Konsole profile,
+# SDDM theme, Plymouth theme) under <root>/usr/share: install_neon_theme <assets/neon> [root]
+install_neon_theme() {
+    local src="$1" root="${2:-}" d
+    [ -d "$src/look-and-feel" ] || { warn "Sushi Neon theme not found in $src"; return 0; }
+    for d in color-schemes wallpapers konsole; do
+        install -dm755 "$root/usr/share/$d"
+        cp -r "$src/$d/." "$root/usr/share/$d/"
+    done
+    install -dm755 "$root/usr/share/plasma/look-and-feel" "$root/usr/share/sddm/themes" "$root/usr/share/plymouth/themes"
+    cp -r "$src/look-and-feel/." "$root/usr/share/plasma/look-and-feel/"
+    cp -r "$src/sddm/." "$root/usr/share/sddm/themes/"
+    cp -r "$src/plymouth/." "$root/usr/share/plymouth/themes/"
+}
+
+# Choose which installed SDDM theme the login screen uses: set_sddm_theme <sushi|sushi-neon>
+set_sddm_theme() {
+    install -dm755 /etc/sddm.conf.d
+    printf '[Theme]\nCurrent=%s\nCursorTheme=Adwaita\n' "$1" > /etc/sddm.conf.d/20-sushi-theme.conf
+}
+
 # Pre-select the login session in SDDM's greeter: sddm_default_session <.desktop path>
 # (SDDM would otherwise pick whichever it lists first, which can be a broken session)
 sddm_default_session() {

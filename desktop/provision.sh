@@ -32,8 +32,11 @@ setup_look() {
         chmod 755 /usr/bin/sushi-first-login
     fi
     install_wallpapers "$SUSHI_ROOT/assets/wallpapers"
+    if ! packaged; then install_neon_theme "$SUSHI_ROOT/assets/neon"; fi
     install -dm755 /etc/sushi
     # first run only: never override a level the user chose with `sushi effects`
+    # first run only: the default look is Sushi Neon (switch with `sushi theme classic`)
+    if [ ! -f /etc/sushi/theme ]; then echo neon > /etc/sushi/theme; fi
     if [ ! -f /etc/sushi/perf ]; then
         hw_perf_tier > /etc/sushi/perf
     fi
@@ -44,6 +47,9 @@ setup_session() {
     log "setting the login theme, default cursor and session"
     set_default_cursor
     install_sddm_theme "$SUSHI_ROOT/assets/sddm-theme" "$SUSHI_ROOT/assets/wallpapers/sushi.png"
+    if [ "$(cat /etc/sushi/theme)" = neon ] && [ -f /usr/share/sddm/themes/sushi-neon/Main.qml ]; then
+        set_sddm_theme sushi-neon
+    fi
     sddm_default_session /usr/share/wayland-sessions/plasma.desktop
 }
 

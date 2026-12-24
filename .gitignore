@@ -6,3 +6,4 @@
 packages/*/src/
 packages/*/pkg/
 *.pkg.tar.*
+/sushi-neon-theme*.tar.gz

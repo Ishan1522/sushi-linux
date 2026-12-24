@@ -27,6 +27,7 @@ sushi — manage this Sushi Linux machine
   sushi snapshots         list system snapshots (Btrfs installs)
   sushi snapshot [note]   take a snapshot now
   sushi rollback <n>      boot back into snapshot <n> (your /home is untouched)
+  sushi theme [name]      show or switch the look: neon | classic (add --layout to reset panels)
   sushi effects [level]   show or set desktop effects: full | light | auto
   sushi apply <role>      provision a role ($(roles | tr '\n' ' '))
   sushi update            update all packages (pacman -Syu)
@@ -144,6 +145,55 @@ cmd_effects() {
     apply_session_effects
 }
 
+# Apply the chosen look to the logged-in user's Plasma session (needs a running session).
+apply_theme_user() {
+    local name="$1" layout="${2:-}" rl=()
+    command -v plasma-apply-lookandfeel >/dev/null || die "Plasma is not installed (sushi apply desktop)"
+    [ "$layout" = layout ] && rl=(--resetLayout)
+    case "$name" in
+        neon)
+            plasma-apply-lookandfeel -a org.sushi.desktop "${rl[@]}" >/dev/null 2>&1 || warn "could not apply the Sushi Neon look"
+            plasma-apply-wallpaperimage /usr/share/wallpapers/SushiNeon >/dev/null 2>&1 || true
+            kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile SushiNeon.profile 2>/dev/null || true
+            ;;
+        classic)
+            [ "$layout" = layout ] && { plasma-apply-lookandfeel -a org.kde.breeze.desktop --resetLayout >/dev/null 2>&1 || true; }
+            plasma-apply-colorscheme Sushi >/dev/null 2>&1 || true
+            kwriteconfig6 --file kdeglobals --group Icons --key Theme Papirus-Dark 2>/dev/null || true
+            plasma-apply-desktoptheme breeze-dark >/dev/null 2>&1 || true
+            plasma-apply-wallpaperimage /usr/share/wallpapers/Sushi >/dev/null 2>&1 || true
+            kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile Sushi.profile 2>/dev/null || true
+            ;;
+    esac
+}
+
+cmd_theme() {
+    local name="${1:-}" layout="" a
+    for a in "$@"; do [ "$a" = --layout ] && layout=layout; done
+    case "$name" in
+        "")
+            echo "theme: $(cat /etc/sushi/theme 2>/dev/null || echo neon)"
+            echo "switch with: sushi theme neon | classic   (add --layout to also reset the panel)"
+            return 0 ;;
+        --apply-user)   # first login: apply the system's chosen look, including its panel layout
+            apply_theme_user "$(cat /etc/sushi/theme 2>/dev/null || echo neon)" layout
+            return 0 ;;
+        neon|classic) ;;
+        *) die "usage: sushi theme [neon|classic] [--layout]" ;;
+    esac
+    [ "$(id -u)" -ne 0 ] || die "run this as your normal user; it asks for sudo itself"
+    apply_theme_user "$name" "$layout"
+    as_root install -dm755 /etc/sushi
+    echo "$name" | as_root tee /etc/sushi/theme >/dev/null
+    if [ "$name" = neon ]; then
+        [ -f /usr/share/sddm/themes/sushi-neon/Main.qml ] || die "Sushi Neon login theme is not installed (sushi apply desktop)"
+        as_root bash -c 'printf "[Theme]\nCurrent=sushi-neon\nCursorTheme=Adwaita\n" > /etc/sddm.conf.d/20-sushi-theme.conf'
+    else
+        as_root bash -c 'printf "[Theme]\nCurrent=sushi\nCursorTheme=Adwaita\n" > /etc/sddm.conf.d/20-sushi-theme.conf'
+    fi
+    echo "✓ theme: $name (the login screen changes at the next boot)"
+}
+
 need_btrfs() {
     [ "$(findmnt -no FSTYPE / 2>/dev/null)" = btrfs ] \
         || die "this system is not on Btrfs, so it has no snapshots (choose btrfs when installing)"
@@ -194,6 +244,7 @@ case "$cmd" in
     info) machine_info ;;
     doctor) cmd_doctor ;;
     effects) cmd_effects "$@" ;;
+    theme) cmd_theme "$@" ;;
     snapshots) cmd_snapshots ;;
     snapshot) cmd_snapshot "$@" ;;
     rollback) cmd_rollback "$@" ;;

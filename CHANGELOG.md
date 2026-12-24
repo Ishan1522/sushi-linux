@@ -32,6 +32,11 @@ tracks what has been built, and the bugs found by actually installing it.
   password, and saves the connection on the installed system so it joins on first boot.
 - **Live ISO**: `iso/docker-build.sh` builds `sushi-linux-<date>-x86_64.iso` in an Arch container (in RAM, any
   host with Docker). It boots to a Sushi menu, shows the maki roll, and offers to start the installer.
+- **Sushi Neon theme** (default for the desktop role): rainy sushi-bar wallpaper, pink/cyan colour scheme,
+  Plasma look-and-feel with a left panel, Konsole profile, a matching SDDM login screen and a Plymouth
+  boot splash. The old green look stays available: `sushi theme classic|neon [--layout]`.
+  The boot splash is guarded in the installer (hook added, initramfs checked, plain boot restored on
+  failure; `SUSHI_SPLASH=0` skips it). Login screen and splash were previewed in isolation only.
 - **Snapshots and rollback**: the installer now defaults to Btrfs (flat layout: `@`, `@home`, `@snapshots`),
   with snapper + snap-pac taking a snapshot before and after every pacman transaction, snapshots in
   the GRUB menu (grub-btrfs), and `sushi snapshots | snapshot | rollback <n>`. ext4 is still offered.
@@ -77,6 +82,7 @@ tracks what has been built, and the bugs found by actually installing it.
 | `desktop` role (KDE Plasma) on a VirGL display | works: Sushi SDDM theme, themed taskbar, wallpaper picker, Firefox, VS Code, Discover, power menu |
 | `lite` (XFCE) role | not yet tested |
 | Live ISO + install on real hardware (Dell all-in-one, 10th-gen i5, UEFI, 32 GB) | works: boots, installs the Plasma desktop role, Sushi login screen and desktop run |
+| Sushi Neon login + boot splash | splash script rendered in real Plymouth on a virtual screen; login theme only with fake SDDM data; the installer hook path and a real boot are not yet tested |
 | Btrfs + snapshots install path | package install, snapper config, initramfs and services checked in a container; the real install and a rollback are not yet tested |
 | Packaged install path | not yet tested (needs an Arch host) |
 | Real hardware | not yet tested |

@@ -1,0 +1,11 @@
+[SddmGreeterTheme]
+Name=Sushi Neon
+Description=Rainy sushi bar at night
+Type=sddm-theme
+Version=0.1
+MainScript=Main.qml
+Screenshot=preview.jpg
+ConfigFile=theme.conf
+Theme-Id=sushi-neon
+Theme-API=2.0
+QtVersion=6

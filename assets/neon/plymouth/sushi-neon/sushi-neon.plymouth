@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Sushi Neon
+Description=A sushi bar sign flickering on as the system boots
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/sushi-neon
+ScriptFile=/usr/share/plymouth/themes/sushi-neon/sushi-neon.script

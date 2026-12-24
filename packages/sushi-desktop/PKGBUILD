@@ -51,6 +51,7 @@ depends=(
     xdg-user-dirs
     mesa
     vulkan-icd-loader
+    plymouth
     sushi-base
 )
 
@@ -59,6 +60,18 @@ package() {
     # theme, konsole profile, system-wide KDE defaults and the first-login helper
     cp -r "$SUSHI_SRC/desktop/rootfs/." "$pkgdir/"
     chmod 755 "$pkgdir/usr/bin/sushi-first-login"
+    # Sushi Neon: colours, wallpaper, Plasma look-and-feel, Konsole, SDDM and Plymouth themes
+    local d
+    for d in color-schemes wallpapers konsole; do
+        install -dm755 "$pkgdir/usr/share/$d"
+        cp -r "$SUSHI_SRC/assets/neon/$d/." "$pkgdir/usr/share/$d/"
+    done
+    install -dm755 "$pkgdir/usr/share/plasma/look-and-feel" "$pkgdir/usr/share/sddm/themes" "$pkgdir/usr/share/plymouth/themes"
+    cp -r "$SUSHI_SRC/assets/neon/look-and-feel/." "$pkgdir/usr/share/plasma/look-and-feel/"
+    cp -r "$SUSHI_SRC/assets/neon/sddm/." "$pkgdir/usr/share/sddm/themes/"
+    cp -r "$SUSHI_SRC/assets/neon/plymouth/." "$pkgdir/usr/share/plymouth/themes/"
+    install -dm755 "$pkgdir/etc/sushi"
+    echo neon > "$pkgdir/etc/sushi/theme"
     local f name id label
     for f in "$SUSHI_SRC"/assets/wallpapers/*.png; do
         name="$(basename "$f" .png)"

@@ -13,10 +13,7 @@ sleep 3
 xdg-user-dirs-update 2>/dev/null || true
 
 # Plasma's own first-run defaults (Breeze Light) override /etc/xdg, so set the theme explicitly
-plasma-apply-colorscheme Sushi >/dev/null 2>&1 || true
-kwriteconfig6 --file kdeglobals --group Icons --key Theme Papirus-Dark 2>/dev/null || true
-plasma-apply-desktoptheme breeze-dark >/dev/null 2>&1 || true
-plasma-apply-wallpaperimage /usr/share/wallpapers/Sushi >/dev/null 2>&1 || true
+sushi theme --apply-user >/dev/null 2>&1 || true
 
 # pin the everyday apps to the taskbar
 busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s '
