@@ -8,4 +8,4 @@ MainScript=Main.qml
 ConfigFile=theme.conf
 Theme-Id=sushi
 Theme-API=2.0
-QTVersion=6
+QtVersion=6
