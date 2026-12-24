@@ -71,12 +71,11 @@ tracks what has been built, and the bugs found by actually installing it.
 | `hyprland` role: Hyprland + Waybar on a VirGL display | works, including after a reboot through the SDDM login |
 | `desktop` role (KDE Plasma) on a VirGL display | works: Sushi SDDM theme, themed taskbar, wallpaper picker, Firefox, VS Code, Discover, power menu |
 | `lite` (XFCE) role | not yet tested |
-| Live ISO build | builds (1.3 GB; BIOS + UEFI boot entries, installer bundled); not yet booted |
+| Live ISO + install on real hardware (Dell all-in-one, 10th-gen i5, UEFI, 32 GB) | works: boots, installs the Plasma desktop role, Sushi login screen and desktop run |
 | Packaged install path | not yet tested (needs an Arch host) |
 | Real hardware | not yet tested |
 
 ### Known gaps
-- The live ISO still says "Arch Linux" in places (boot splash "Welcome to Arch Linux", and a couple of other spots). Needs a rebrand pass in `iso/build.sh`.
 - No dual-boot; the installer wipes the whole disk.
 - Packages are unsigned (`SigLevel = Optional TrustAll`), and the repo has no LICENSE yet.
 - The GPU "old vs modern" check is a PCI-ID heuristic; `sushi doctor` is the backstop.

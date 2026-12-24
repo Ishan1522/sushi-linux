@@ -10,7 +10,8 @@ docker run --rm --privileged \
     -v "$REPO":/repo:ro -v "$OUT":/out \
     --tmpfs /work:size=10g,exec,suid,dev --tmpfs /var/cache/pacman/pkg:size=3g,exec \
     archlinux:latest bash -euo pipefail -c '
-        pacman -Syu --noconfirm --needed archiso rsync gcc
+        pacman -Syu --noconfirm --needed archiso rsync gcc git
+        git config --global --add safe.directory /repo
         WORK=/work/build OUT=/out /repo/iso/build.sh
     '
 ls -lh "$OUT"/*.iso

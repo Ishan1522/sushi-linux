@@ -57,6 +57,14 @@ cp -r "$REPO/iso/overlay/airootfs/." "$P/airootfs/"
 cat "$P/airootfs/root/.zlogin.sushi" >> "$P/airootfs/root/.zlogin"
 rm "$P/airootfs/root/.zlogin.sushi"
 
+# rebrand the live system: systemd prints "Welcome to <PRETTY_NAME>!" at boot, the prompt
+# shows the hostname, and the BIOS menu has its own background image
+rm -f "$P/airootfs/etc/os-release"
+install -Dm644 "$REPO/base/etc/os-release" "$P/airootfs/etc/os-release"
+install -Dm644 "$REPO/base/etc/issue" "$P/airootfs/etc/issue"
+echo sushi > "$P/airootfs/etc/hostname"
+install -Dm644 "$REPO/iso/splash.png" "$P/syslinux/splash.png"
+
 # ship the repo itself so the installer works offline from the ISO
 mkdir -p "$P/airootfs/opt"
 rsync -a --exclude /.git --exclude /iso/work --exclude /out --exclude /sushi "$REPO/" "$P/airootfs/opt/sushi-linux/"
