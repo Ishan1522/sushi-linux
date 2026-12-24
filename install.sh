@@ -8,6 +8,8 @@
 #   SUSHI_DISK=/dev/sda  SUSHI_HOSTNAME=sushi  SUSHI_TIMEZONE=America/Detroit
 #   SUSHI_USER=ishan     SUSHI_ROLE=base|desktop|hyprland|lite|server
 #   SUSHI_PASSWORD=...   SUSHI_YES=1   (skip the "type the disk path" confirmation)
+#   SUSHI_WIFI_SSID=...  SUSHI_WIFI_PASS=...   join this Wi-Fi network now (if offline) and
+#                        keep it saved on the installed system
 #   SUSHI_REPO_URL=...   pacman repo to install the sushi-* packages from
 #                        (default: ./repo if it exists — see `make packages`;
 #                         otherwise falls back to the provisioning scripts)
@@ -23,10 +25,13 @@ TIMEZONE="${SUSHI_TIMEZONE:-}"
 USER_NAME="${SUSHI_USER:-}"
 ROLE="${SUSHI_ROLE:-}"
 PACKAGED=0
+WIFI_SSID="${SUSHI_WIFI_SSID:-}"
+WIFI_PASS="${SUSHI_WIFI_PASS:-}"
 USER_PASSWORD="${SUSHI_PASSWORD:-}"
 
 die() { echo "✗ $*" >&2; exit 1; }
 step() { echo "→ $*"; }
+warn() { echo "⚠ $*" >&2; }
 
 # ---------- preflight ----------
 
@@ -39,7 +44,69 @@ preflight() {
     echo ""
     hw_summary   # also sets REC_ROLE / REC_REASON
     echo ""
-    ping -c1 -W3 archlinux.org >/dev/null 2>&1 || die "no network — connect first (iwctl / ethernet)"
+    online || connect_wifi
+    online || die "no network — plug in Ethernet, or set SUSHI_WIFI_SSID / SUSHI_WIFI_PASS"
+}
+
+# ---------- network ----------
+
+online() { ping -c1 -W3 archlinux.org >/dev/null 2>&1; }
+
+# Join a Wi-Fi network from the live ISO (asks for the name and password if not preset).
+connect_wifi() {
+    local dev="" d i
+    for d in /sys/class/net/*/wireless; do
+        [ -d "$d" ] && { dev="$(basename "$(dirname "$d")")"; break; }
+    done
+    [ -n "$dev" ] || return 0
+    command -v iwctl >/dev/null || return 0
+    echo "No network yet. Wi-Fi adapter found: $dev"
+    if [ -z "$WIFI_SSID" ]; then
+        iwctl station "$dev" scan >/dev/null 2>&1 || true
+        sleep 2
+        echo "Networks in range:"
+        iwctl station "$dev" get-networks 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | sed -n '5,20p' | sed 's/^ *> */  /'
+        read -rp "Wi-Fi name (blank to skip): " WIFI_SSID
+        [ -n "$WIFI_SSID" ] || return 0
+        read -rsp "Wi-Fi password (blank if open): " WIFI_PASS; echo
+    fi
+    step "connecting to '$WIFI_SSID'"
+    if [ -n "$WIFI_PASS" ]; then
+        iwctl --passphrase "$WIFI_PASS" station "$dev" connect "$WIFI_SSID" || true
+    else
+        iwctl station "$dev" connect "$WIFI_SSID" || true
+    fi
+    for i in $(seq 20); do online && { echo "✓ online"; return 0; }; sleep 1; done
+    echo "✗ could not get online with that Wi-Fi (wrong password?)" >&2
+    WIFI_SSID=""; WIFI_PASS=""
+}
+
+# Offer to remember a Wi-Fi network on the installed system, so it joins on first boot.
+ask_wifi_for_target() {
+    [ -n "$WIFI_SSID" ] && return 0
+    hw_has_wifi || return 0
+    read -rp "Wi-Fi name to save for the new system (blank to skip): " WIFI_SSID
+    [ -n "$WIFI_SSID" ] || return 0
+    read -rsp "Wi-Fi password (blank if open): " WIFI_PASS; echo
+}
+
+# Write a NetworkManager profile into the new system.
+save_wifi() {
+    [ -n "$WIFI_SSID" ] || return 0
+    case "$WIFI_SSID$WIFI_PASS" in *$'\n'*) warn "not saving Wi-Fi: newline in name or password"; return 0 ;; esac
+    step "saving Wi-Fi '$WIFI_SSID' for the new system"
+    local f="/mnt/etc/NetworkManager/system-connections/sushi-wifi.nmconnection"
+    install -dm755 "$(dirname "$f")"
+    {
+        printf '[connection]\nid=%s\nuuid=%s\ntype=wifi\nautoconnect=true\n\n' \
+            "$WIFI_SSID" "$(cat /proc/sys/kernel/random/uuid)"
+        printf '[wifi]\nmode=infrastructure\nssid=%s\n\n' "$WIFI_SSID"
+        if [ -n "$WIFI_PASS" ]; then
+            printf '[wifi-security]\nkey-mgmt=wpa-psk\npsk=%s\n\n' "$WIFI_PASS"
+        fi
+        printf '[ipv4]\nmethod=auto\n\n[ipv6]\nmethod=auto\n'
+    } > "$f"
+    chmod 600 "$f"
 }
 
 # ---------- questions ----------
@@ -117,6 +184,7 @@ gather_config() {
     [ -f "$REPO_DIR/$ROLE/provision.sh" ] || die "unknown role '$ROLE'"
     [[ "$USER_NAME" =~ ^[a-z_][a-z0-9_-]*$ ]] || die "invalid username '$USER_NAME'"
     [ -f "/usr/share/zoneinfo/$TIMEZONE" ] || die "unknown timezone '$TIMEZONE'"
+    ask_wifi_for_target
     get_password
     confirm_disk
 }
@@ -264,6 +332,7 @@ main() {
     install_repo
     install_sushi_packages   # before configure_system, so the new user gets /etc/skel
     configure_system
+    save_wifi
     provision
     install_bootloader
     cleanup
