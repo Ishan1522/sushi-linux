@@ -32,6 +32,11 @@ tracks what has been built, and the bugs found by actually installing it.
   password, and saves the connection on the installed system so it joins on first boot.
 - **Live ISO**: `iso/docker-build.sh` builds `sushi-linux-<date>-x86_64.iso` in an Arch container (in RAM, any
   host with Docker). It boots to a Sushi menu, shows the maki roll, and offers to start the installer.
+- **Snapshots and rollback**: the installer now defaults to Btrfs (flat layout: `@`, `@home`, `@snapshots`),
+  with snapper + snap-pac taking a snapshot before and after every pacman transaction, snapshots in
+  the GRUB menu (grub-btrfs), and `sushi snapshots | snapshot | rollback <n>`. ext4 is still offered.
+  `/boot` now lives inside the root filesystem (the EFI partition is on `/efi`) so kernels roll back
+  with the system. The initramfs uses the classic udev hooks, which the snapshot-boot hook requires.
 - **Effects tiers**: blur, shadows and animations are on only when the hardware can afford
   them (`full`), and off on old or virtual GPUs (`light`). `sushi effects full|light|auto`
   overrides it.
@@ -72,11 +77,13 @@ tracks what has been built, and the bugs found by actually installing it.
 | `desktop` role (KDE Plasma) on a VirGL display | works: Sushi SDDM theme, themed taskbar, wallpaper picker, Firefox, VS Code, Discover, power menu |
 | `lite` (XFCE) role | not yet tested |
 | Live ISO + install on real hardware (Dell all-in-one, 10th-gen i5, UEFI, 32 GB) | works: boots, installs the Plasma desktop role, Sushi login screen and desktop run |
+| Btrfs + snapshots install path | package install, snapper config, initramfs and services checked in a container; the real install and a rollback are not yet tested |
 | Packaged install path | not yet tested (needs an Arch host) |
 | Real hardware | not yet tested |
 
 ### Known gaps
+- Snapshots exist only on new Btrfs installs; existing ext4 installs have none.
 - No dual-boot; the installer wipes the whole disk.
-- Packages are unsigned (`SigLevel = Optional TrustAll`), and the repo has no LICENSE yet.
+- Packages are unsigned (`SigLevel = Optional TrustAll`).
 - The GPU "old vs modern" check is a PCI-ID heuristic; `sushi doctor` is the backstop.
 - Hyprland needs a GPU render node: it cannot start on a plain virtual VGA display.

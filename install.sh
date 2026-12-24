@@ -10,6 +10,7 @@
 #   SUSHI_PASSWORD=...   SUSHI_YES=1   (skip the "type the disk path" confirmation)
 #   SUSHI_WIFI_SSID=...  SUSHI_WIFI_PASS=...   join this Wi-Fi network now (if offline) and
 #                        keep it saved on the installed system
+#   SUSHI_FS=btrfs|ext4  root filesystem (default btrfs: snapshots + rollback)
 #   SUSHI_REPO_URL=...   pacman repo to install the sushi-* packages from
 #                        (default: ./repo if it exists — see `make packages`;
 #                         otherwise falls back to the provisioning scripts)
@@ -25,6 +26,7 @@ TIMEZONE="${SUSHI_TIMEZONE:-}"
 USER_NAME="${SUSHI_USER:-}"
 ROLE="${SUSHI_ROLE:-}"
 PACKAGED=0
+FS="${SUSHI_FS:-}"
 WIFI_SSID="${SUSHI_WIFI_SSID:-}"
 WIFI_PASS="${SUSHI_WIFI_PASS:-}"
 USER_PASSWORD="${SUSHI_PASSWORD:-}"
@@ -176,6 +178,8 @@ gather_config() {
     ask TARGET_HOSTNAME "Hostname" "sushi"
     ask TIMEZONE "Timezone" "$(timedatectl show -p Timezone --value 2>/dev/null || echo UTC)"
     ask USER_NAME "Username" "sushi"
+    ask FS "Filesystem (btrfs = snapshots + rollback, ext4 = plain)" "btrfs"
+    case "$FS" in btrfs|ext4) ;; *) die "filesystem must be btrfs or ext4" ;; esac
     ask ROLE "Role (base/desktop/hyprland/lite/server)" "$REC_ROLE"
     if [ "$ROLE" != "$REC_ROLE" ] && { [ "$ROLE" = desktop ] || [ "$ROLE" = hyprland ]; } && [ "$REC_ROLE" = lite ]; then
         echo "  note: this hardware looks better suited to 'lite' ($REC_REASON)."
@@ -204,24 +208,43 @@ partition_disk() {
     if [ "$FIRMWARE" = uefi ]; then
         parted -s "$DISK" mkpart ESP fat32 1MiB 1025MiB
         parted -s "$DISK" set 1 esp on
-        parted -s "$DISK" mkpart root ext4 1025MiB 100%
+        parted -s "$DISK" mkpart root "$FS" 1025MiB 100%
     else
         # GRUB on a GPT disk under legacy BIOS needs a bios_grub partition
         parted -s "$DISK" mkpart biosboot 1MiB 3MiB
         parted -s "$DISK" set 1 bios_grub on
-        parted -s "$DISK" mkpart root ext4 3MiB 100%
+        parted -s "$DISK" mkpart root "$FS" 3MiB 100%
     fi
     partprobe "$DISK" 2>/dev/null || true
     udevadm settle
 }
 
 format_and_mount() {
-    step "formatting and mounting"
-    mkfs.ext4 -F -L sushi-root "$(part 2)"
-    mount "$(part 2)" /mnt
+    step "formatting and mounting ($FS)"
+    local root_part opts
+    root_part="$(part 2)"
+    if [ "$FS" = btrfs ]; then
+        mkfs.btrfs -f -L sushi-root "$root_part"
+        mount "$root_part" /mnt
+        # flat layout: / and /home are separate subvolumes, snapshots live beside them,
+        # so a rollback can swap @ without touching your files or the snapshot list
+        btrfs subvolume create /mnt/@
+        btrfs subvolume create /mnt/@home
+        btrfs subvolume create /mnt/@snapshots
+        umount /mnt
+        opts="noatime,compress=zstd"
+        mount -o "$opts,subvol=@" "$root_part" /mnt
+        mount --mkdir -o "$opts,subvol=@home" "$root_part" /mnt/home
+        mount --mkdir -o "$opts,subvol=@snapshots" "$root_part" /mnt/.snapshots
+    else
+        mkfs.ext4 -F -L sushi-root "$root_part"
+        mount "$root_part" /mnt
+    fi
     if [ "$FIRMWARE" = uefi ]; then
         mkfs.fat -F32 -n SUSHI-ESP "$(part 1)"
-        mount --mkdir "$(part 1)" /mnt/boot
+        # the ESP goes on /efi so /boot (kernel + initramfs) stays inside the root
+        # filesystem and is snapshotted together with the system
+        mount --mkdir "$(part 1)" /mnt/efi
     fi
 }
 
@@ -231,6 +254,7 @@ run_pacstrap() {
     step "pacstrap (this takes a few minutes)"
     local pkgs=(base linux linux-firmware networkmanager sudo vim git zsh stow grub base-devel)
     [ "$FIRMWARE" = uefi ] && pkgs+=(efibootmgr)
+    [ "$FS" = btrfs ] && pkgs+=(btrfs-progs)
     local ucode
     ucode="$(hw_ucode_pkg)"
     [ -n "$ucode" ] && pkgs+=("$ucode")
@@ -301,13 +325,48 @@ provision() {
     fi
 }
 
+# Btrfs only: snapshots before/after every pacman transaction (snap-pac), snapshots in
+# the GRUB menu (grub-btrfs), and an initramfs hook so a snapshot can be booted.
+setup_snapshots() {
+    [ "$FS" = btrfs ] || return 0
+    step "setting up snapshots (snapper + grub-btrfs)"
+    arch-chroot /mnt pacman -S --needed --noconfirm snapper snap-pac grub-btrfs inotify-tools
+    arch-chroot /mnt env USER_NAME="$USER_NAME" bash -s <<'SNAP_EOF'
+set -euo pipefail
+# snapper config written by hand: `snapper create-config` wants a D-Bus daemon,
+# and /.snapshots is already its own subvolume (@snapshots)
+chmod 750 /.snapshots
+install -Dm644 /usr/share/snapper/config-templates/default /etc/snapper/configs/root
+sed -i \
+    -e 's|^SUBVOLUME=.*|SUBVOLUME="/"|' \
+    -e 's|^FSTYPE=.*|FSTYPE="btrfs"|' \
+    -e "s|^ALLOW_USERS=.*|ALLOW_USERS=\"$USER_NAME\"|" \
+    -e 's|^SYNC_ACL=.*|SYNC_ACL="yes"|' \
+    -e 's|^TIMELINE_CREATE=.*|TIMELINE_CREATE="no"|' \
+    -e 's|^NUMBER_LIMIT=.*|NUMBER_LIMIT="10"|' \
+    -e 's|^NUMBER_LIMIT_IMPORTANT=.*|NUMBER_LIMIT_IMPORTANT="5"|' \
+    /etc/snapper/configs/root
+sed -i 's|^SNAPPER_CONFIGS=.*|SNAPPER_CONFIGS="root"|' /etc/conf.d/snapper
+systemctl enable grub-btrfsd.service snapper-cleanup.timer
+# Booting a snapshot read-only needs grub-btrfs's overlay hook, which only works with the
+# classic (udev/busybox) initramfs, not Arch's newer systemd-based default. btrfs is added
+# explicitly so the image does not depend on what the live system had loaded.
+sed -i 's/^#\?MODULES=.*/MODULES=(btrfs)/' /etc/mkinitcpio.conf
+sed -i 's/^HOOKS=.*/HOOKS=(base udev autodetect microcode modconf kms keyboard keymap consolefont block filesystems fsck grub-btrfs-overlayfs)/' /etc/mkinitcpio.conf
+grep -q '^HOOKS=.*grub-btrfs-overlayfs' /etc/mkinitcpio.conf
+mkinitcpio -P
+SNAP_EOF
+    # first restore point: the fresh install itself
+    arch-chroot /mnt snapper --no-dbus -c root create -d "fresh install" || warn "could not create the first snapshot"
+}
+
 install_bootloader() {
     step "installing GRUB ($FIRMWARE)"
     if [ "$FIRMWARE" = uefi ]; then
-        arch-chroot /mnt grub-install --target=x86_64-efi --efi-directory=/boot \
+        arch-chroot /mnt grub-install --target=x86_64-efi --efi-directory=/efi \
             --bootloader-id=Sushi --removable
         # also register a named NVRAM entry; harmless if the firmware won't take it
-        arch-chroot /mnt grub-install --target=x86_64-efi --efi-directory=/boot \
+        arch-chroot /mnt grub-install --target=x86_64-efi --efi-directory=/efi \
             --bootloader-id=Sushi || echo "  (NVRAM entry skipped; the removable fallback will boot)"
     else
         arch-chroot /mnt grub-install --target=i386-pc "$DISK"
@@ -334,6 +393,7 @@ main() {
     configure_system
     save_wifi
     provision
+    setup_snapshots
     install_bootloader
     cleanup
 }

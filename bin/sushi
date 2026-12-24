@@ -24,6 +24,9 @@ sushi — manage this Sushi Linux machine
 
   sushi info              show machine info
   sushi doctor            check this machine against its hardware and suggest fixes
+  sushi snapshots         list system snapshots (Btrfs installs)
+  sushi snapshot [note]   take a snapshot now
+  sushi rollback <n>      boot back into snapshot <n> (your /home is untouched)
   sushi effects [level]   show or set desktop effects: full | light | auto
   sushi apply <role>      provision a role ($(roles | tr '\n' ' '))
   sushi update            update all packages (pacman -Syu)
@@ -53,6 +56,17 @@ cmd_doctor() {
     if [ -n "$uc" ]; then
         if pkg_installed "$uc"; then ok "CPU microcode ($uc) installed"
         else bad "CPU microcode missing — sudo pacman -S $uc && sudo grub-mkconfig -o /boot/grub/grub.cfg"; fi
+    fi
+
+    # snapshots
+    if [ "$(findmnt -no FSTYPE / 2>/dev/null)" = btrfs ]; then
+        if command -v snapper >/dev/null && snapper -c root list >/dev/null 2>&1; then
+            ok "snapshots enabled ($(snapper -c root list 2>/dev/null | tail -n +3 | wc -l) so far)"
+        else
+            bad "Btrfs root but snapper is not set up — snapshots/rollback unavailable"
+        fi
+    else
+        echo "  - root is not Btrfs: no snapshots or rollback (choose btrfs when installing)"
     fi
 
     # desktop vs hardware
@@ -130,6 +144,49 @@ cmd_effects() {
     apply_session_effects
 }
 
+need_btrfs() {
+    [ "$(findmnt -no FSTYPE / 2>/dev/null)" = btrfs ] \
+        || die "this system is not on Btrfs, so it has no snapshots (choose btrfs when installing)"
+    command -v snapper >/dev/null || die "snapper is not installed (sudo pacman -S snapper snap-pac)"
+}
+
+cmd_snapshots() { need_btrfs; as_root snapper -c root list; }
+
+cmd_snapshot() {
+    need_btrfs
+    as_root snapper -c root create -d "${*:-manual snapshot}"
+    echo "✓ snapshot taken (see: sushi snapshots)"
+}
+
+# Swap the root subvolume for a copy of snapshot <n>. Works from the running system:
+# the current @ is only renamed (kept as @.before-rollback-<time>), and the next boot
+# mounts the new @. /home and the snapshot list are separate subvolumes and stay put.
+cmd_rollback() {
+    local n="${1:-}" src dev ans
+    need_btrfs
+    [[ "$n" =~ ^[0-9]+$ ]] || die "usage: sushi rollback <snapshot number>   (numbers: sushi snapshots)"
+    src="$(findmnt -no SOURCE /)"
+    dev="${src%%[*}"
+    echo "This will make the next boot use snapshot $n instead of the current system."
+    echo "Your files in /home are not touched. The current system is kept as @.before-rollback-*"
+    echo "(delete it later with: sudo btrfs subvolume delete) once you are happy."
+    read -rp "Type yes to continue: " ans
+    [ "$ans" = yes ] || die "cancelled"
+    as_root bash -eu -c '
+        dev=$1; n=$2; stamp=$3
+        top="$(mktemp -d /run/sushi-top.XXXXXX)"
+        mount -o subvolid=5 "$dev" "$top"
+        if [ ! -d "$top/@snapshots/$n/snapshot" ]; then
+            umount "$top"; rmdir "$top"; echo "no snapshot number $n" >&2; exit 1
+        fi
+        mv "$top/@" "$top/@.before-rollback-$stamp"
+        btrfs subvolume snapshot "$top/@snapshots/$n/snapshot" "$top/@" >/dev/null
+        mkdir -p "$top/@/.snapshots"
+        umount "$top"; rmdir "$top"
+    ' _ "$dev" "$n" "$(date +%Y%m%d-%H%M%S)"
+    echo "✓ rolled back to snapshot $n. Reboot to use it:  sudo reboot"
+}
+
 cmd="${1:-help}"
 [ $# -gt 0 ] && shift
 
@@ -137,6 +194,9 @@ case "$cmd" in
     info) machine_info ;;
     doctor) cmd_doctor ;;
     effects) cmd_effects "$@" ;;
+    snapshots) cmd_snapshots ;;
+    snapshot) cmd_snapshot "$@" ;;
+    rollback) cmd_rollback "$@" ;;
     apply)
         role="${1:-}"
         [ -n "$role" ] || { usage; exit 2; }
