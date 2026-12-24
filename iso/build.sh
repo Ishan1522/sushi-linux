@@ -68,11 +68,14 @@ else
     echo "warning: no C compiler; ISO will have no sushi-splash" >&2
 fi
 
-# executable bits for our files
-sed -i '/^file_permissions=(/a\
-  ["/usr/local/bin/sushi-install"]="0:0:755"\
-  ["/usr/local/bin/sushi-splash"]="0:0:755"\
-  ["/opt/sushi-linux/install.sh"]="0:0:755"' "$P/profiledef.sh"
+# executable bits: mkarchiso does not keep file modes from the overlay, so list every
+# executable file of the repo (provision scripts, bin/sushi, ...) plus our two wrappers
+{
+    printf '%s\n' '  ["/usr/local/bin/sushi-install"]="0:0:755"' '  ["/usr/local/bin/sushi-splash"]="0:0:755"'
+    ( cd "$REPO" && git ls-files -s | awk '$1 == "100755" { print $4 }' ) \
+        | sed 's#.*#  ["/opt/sushi-linux/&"]="0:0:755"#'
+} > "$WORK/perms.txt"
+sed -i "/^file_permissions=(/r $WORK/perms.txt" "$P/profiledef.sh"
 
 mkarchiso -v -w "$WORK/tmp" -o "$OUT" "$P"
 echo "✓ ISO written to $OUT"
