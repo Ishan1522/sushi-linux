@@ -76,6 +76,7 @@ tracks what has been built, and the bugs found by actually installing it.
 | Real hardware | not yet tested |
 
 ### Known gaps
+- The live ISO still says "Arch Linux" in places (boot splash "Welcome to Arch Linux", and a couple of other spots). Needs a rebrand pass in `iso/build.sh`.
 - No dual-boot; the installer wipes the whole disk.
 - Packages are unsigned (`SigLevel = Optional TrustAll`), and the repo has no LICENSE yet.
 - The GPU "old vs modern" check is a PCI-ID heuristic; `sushi doctor` is the backstop.
