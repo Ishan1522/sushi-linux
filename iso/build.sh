@@ -59,7 +59,7 @@ rm "$P/airootfs/root/.zlogin.sushi"
 
 # ship the repo itself so the installer works offline from the ISO
 mkdir -p "$P/airootfs/opt"
-rsync -a --exclude .git --exclude iso/work --exclude out --exclude sushi "$REPO/" "$P/airootfs/opt/sushi-linux/"
+rsync -a --exclude /.git --exclude /iso/work --exclude /out --exclude /sushi "$REPO/" "$P/airootfs/opt/sushi-linux/"
 
 # prebuilt boot animation
 if command -v cc >/dev/null; then
