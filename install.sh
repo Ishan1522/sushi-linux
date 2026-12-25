@@ -221,12 +221,8 @@ partition_disk() {
     # Repartitioning a disk that had an install puts the new partitions at the same offsets,
     # so the old filesystem's signature is still there inside them (an old ext4 made the kernel
     # mount "the new Btrfs" as ext4). Clear the start of every partition, not just the disk.
-    local n p
-    for n in 1 2; do
-        p="$(part "$n")"
-        wipefs -af "$p"
-        dd if=/dev/zero of="$p" bs=1M count=16 conv=fsync status=none
-    done
+    wipefs -af "$(part 1)" "$(part 2)"
+    dd if=/dev/zero of="$(part 2)" bs=1M count=16 conv=fsync status=none
     udevadm settle
 }
 
