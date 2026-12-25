@@ -27,6 +27,13 @@ undo its own updates. Part of the Food Linux family, alongside
   with under 3 GB of RAM or no GPU are steered to the lightweight role.
 - **A boot animation nobody asked for.**
 
+And the original selling points, which are all still true:
+
+- 🍣 Boots into a spinning ASCII maki roll instead of a logo
+- 🍚 Rice-based init system (systemd, just relabeled)
+- 🥢 Package manager accepts chopstick gestures (not really, but it should)
+- 🧂 Comes pre-salted
+
 ## Install
 
 1. Download the ISO from [Releases](../../releases).
