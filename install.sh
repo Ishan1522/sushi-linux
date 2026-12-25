@@ -218,6 +218,16 @@ partition_disk() {
     fi
     partprobe "$DISK" 2>/dev/null || true
     udevadm settle
+    # Repartitioning a disk that had an install puts the new partitions at the same offsets,
+    # so the old filesystem's signature is still there inside them (an old ext4 made the kernel
+    # mount "the new Btrfs" as ext4). Clear the start of every partition, not just the disk.
+    local n p
+    for n in 1 2; do
+        p="$(part "$n")"
+        wipefs -af "$p"
+        dd if=/dev/zero of="$p" bs=1M count=16 conv=fsync status=none
+    done
+    udevadm settle
 }
 
 format_and_mount() {
@@ -226,7 +236,8 @@ format_and_mount() {
     root_part="$(part 2)"
     if [ "$FS" = btrfs ]; then
         mkfs.btrfs -f -L sushi-root "$root_part"
-        mount "$root_part" /mnt
+        udevadm settle
+        mount -t btrfs "$root_part" /mnt
         # flat layout: / and /home are separate subvolumes, snapshots live beside them,
         # so a rollback can swap @ without touching your files or the snapshot list
         btrfs subvolume create /mnt/@
@@ -234,9 +245,9 @@ format_and_mount() {
         btrfs subvolume create /mnt/@snapshots
         umount /mnt
         opts="noatime,compress=zstd"
-        mount -o "$opts,subvol=@" "$root_part" /mnt
-        mount --mkdir -o "$opts,subvol=@home" "$root_part" /mnt/home
-        mount --mkdir -o "$opts,subvol=@snapshots" "$root_part" /mnt/.snapshots
+        mount -t btrfs -o "$opts,subvol=@" "$root_part" /mnt
+        mount -t btrfs --mkdir -o "$opts,subvol=@home" "$root_part" /mnt/home
+        mount -t btrfs --mkdir -o "$opts,subvol=@snapshots" "$root_part" /mnt/.snapshots
     else
         mkfs.ext4 -F -L sushi-root "$root_part"
         mount "$root_part" /mnt
