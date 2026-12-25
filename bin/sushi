@@ -176,7 +176,14 @@ cmd_theme() {
             echo "switch with: sushi theme neon | classic   (add --layout to also reset the panel)"
             return 0 ;;
         --apply-user)   # first login: apply the system's chosen look, including its panel layout
-            apply_theme_user "$(cat /etc/sushi/theme 2>/dev/null || echo neon)" layout
+            # Plasma already applies the system look (and its panel) on first start; only reset
+            # the panel here if it is not where that look puts it, so nothing flashes twice.
+            local want out
+            want="$(cat /etc/sushi/theme 2>/dev/null || echo neon)"
+            out="$(busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s \
+                'print(panels().length ? panels()[0].location : "none")' 2>/dev/null || true)"
+            if [ "$want" = neon ] && [[ "$out" == *left* ]]; then layout=""; else layout=layout; fi
+            apply_theme_user "$want" "$layout"
             return 0 ;;
         neon|classic) ;;
         *) die "usage: sushi theme [neon|classic] [--layout]" ;;
