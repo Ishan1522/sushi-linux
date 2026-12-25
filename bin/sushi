@@ -10,6 +10,8 @@ fi
 source "$SUSHI_HOME/lib/common.sh"
 # shellcheck source=../lib/hw.sh
 source "$SUSHI_HOME/lib/hw.sh"
+# shellcheck source=../lib/secureboot.sh
+source "$SUSHI_HOME/lib/secureboot.sh"
 
 roles() {
     local d
@@ -27,6 +29,7 @@ sushi — manage this Sushi Linux machine
   sushi snapshots         list system snapshots (Btrfs installs)
   sushi snapshot [note]   take a snapshot now
   sushi rollback <n>      boot back into snapshot <n> (your /home is untouched)
+  sushi secureboot [cmd]  Secure Boot: status | setup | enroll | sign
   sushi theme [name]      show or switch the look: neon | classic (add --layout to reset panels)
   sushi effects [level]   show or set desktop effects: full | light | auto
   sushi apply <role>      provision a role ($(roles | tr '\n' ' '))
@@ -68,6 +71,18 @@ cmd_doctor() {
         fi
     else
         echo "  - root is not Btrfs: no snapshots or rollback (choose btrfs when installing)"
+    fi
+
+    # secure boot
+    if [ "$(hw_firmware)" = uefi ]; then
+        local sb; sb="$(hw_secureboot_state)"
+        if [ "$sb" = enabled ] && ! command -v sbctl >/dev/null; then
+            bad "Secure Boot is on but sbctl is not installed — an unsigned system should not boot; run: sushi secureboot setup"
+        elif command -v sbctl >/dev/null; then
+            ok "Secure Boot tooling installed (firmware: $sb)"
+        else
+            echo "  - Secure Boot is $sb and Sushi is not set up for it (sushi secureboot setup)"
+        fi
     fi
 
     # desktop vs hardware
@@ -201,6 +216,66 @@ cmd_theme() {
     echo "✓ theme: $name (the login screen changes at the next boot)"
 }
 
+# The mount point of the EFI system partition (/efi on new installs, /boot or /boot/efi on older ones)
+esp_dir() {
+    local d
+    for d in /efi /boot/efi /boot; do
+        [ "$(findmnt -no FSTYPE "$d" 2>/dev/null)" = vfat ] && { echo "$d"; return 0; }
+    done
+    return 1
+}
+
+cmd_secureboot() {
+    local sub="${1:-status}" esp f
+    [ "$(hw_firmware)" = uefi ] || die "this machine booted in BIOS mode; Secure Boot needs UEFI"
+    case "$sub" in
+        status)
+            echo "firmware:  Secure Boot $(hw_secureboot_state), setup mode: $(hw_setup_mode)"
+            if command -v sbctl >/dev/null; then
+                as_root sbctl --disable-landlock status || true
+                as_root sbctl --disable-landlock verify 2>/dev/null || true
+            else
+                echo "sbctl is not installed, so Secure Boot is not set up here.  Set it up with: sushi secureboot setup"
+            fi
+            ;;
+        setup)
+            esp="$(esp_dir)" || die "could not find the EFI system partition"
+            echo "This signs GRUB and the kernel with new keys made on this machine. It reinstalls GRUB with every"
+            echo "module built in (Secure Boot forbids loading them from disk). It does not turn Secure Boot on."
+            read -rp "Type yes to continue: " f
+            [ "$f" = yes ] || die "cancelled"
+            as_root pacman -S --needed --noconfirm sbctl
+            [ -d /var/lib/sbctl/keys ] || [ -d /usr/share/secureboot/keys ] || as_root sbctl --disable-landlock create-keys
+            as_root grub-install --target=x86_64-efi --efi-directory="$esp" --bootloader-id=Sushi --removable \
+                --modules="$GRUB_SB_MODULES" --disable-shim-lock
+            as_root grub-install --target=x86_64-efi --efi-directory="$esp" --bootloader-id=Sushi \
+                --modules="$GRUB_SB_MODULES" --disable-shim-lock || echo "  (NVRAM entry skipped; the removable fallback will boot)"
+            for f in "$esp/EFI/BOOT/BOOTX64.EFI" "$esp/EFI/Sushi/grubx64.efi" /boot/vmlinuz-linux; do
+                [ -f "$f" ] && as_root sbctl --disable-landlock sign -s "$f"
+            done
+            as_root grub-mkconfig -o /boot/grub/grub.cfg
+            echo "✓ signed. Next: put the firmware in setup mode (clear its Secure Boot keys, Secure Boot still off),"
+            echo "  boot back in, run: sushi secureboot enroll   then turn Secure Boot on in the firmware."
+            ;;
+        enroll)
+            command -v sbctl >/dev/null || die "run: sushi secureboot setup   first"
+            [ "$(hw_setup_mode)" = yes ] || die "the firmware is not in setup mode. Reboot into its setup screen and clear the Secure Boot keys (Reset to Setup Mode / Erase all keys / Delete PK), keep Secure Boot off, boot back here and retry."
+            if hw_has_windows; then
+                echo "Windows is on this machine; changing Secure Boot keys can make it ask for its BitLocker recovery key."
+                read -rp "Type yes to continue: " f
+                [ "$f" = yes ] || die "cancelled"
+            fi
+            as_root sbctl --disable-landlock enroll-keys --microsoft
+            echo "✓ keys enrolled. Reboot into the firmware setup and turn Secure Boot on."
+            ;;
+        sign)
+            command -v sbctl >/dev/null || die "run: sushi secureboot setup   first"
+            as_root sbctl --disable-landlock sign-all
+            ;;
+        *) die "usage: sushi secureboot [status|setup|enroll|sign]" ;;
+    esac
+}
+
 need_btrfs() {
     [ "$(findmnt -no FSTYPE / 2>/dev/null)" = btrfs ] \
         || die "this system is not on Btrfs, so it has no snapshots (choose btrfs when installing)"
@@ -252,6 +327,7 @@ case "$cmd" in
     doctor) cmd_doctor ;;
     effects) cmd_effects "$@" ;;
     theme) cmd_theme "$@" ;;
+    secureboot) cmd_secureboot "$@" ;;
     snapshots) cmd_snapshots ;;
     snapshot) cmd_snapshot "$@" ;;
     rollback) cmd_rollback "$@" ;;

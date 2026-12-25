@@ -167,6 +167,59 @@ hw_gpu_label() {
     fi
 }
 
+# ---------- Secure Boot / Windows ----------
+
+# UEFI variable directory; overridable so the tests can point at fake data.
+: "${SUSHI_EFIVARS:=/sys/firmware/efi/efivars}"
+_EFI_GLOBAL_GUID=8be4df61-93ca-11d2-aa0d-00e098032b8c
+
+# First data byte of a global EFI variable (after the 4 attribute bytes), or empty.
+_efivar_byte() {
+    local f="$SUSHI_EFIVARS/$1-$_EFI_GLOBAL_GUID"
+    [ -r "$f" ] || return 0
+    od -An -tu1 -j4 -N1 "$f" 2>/dev/null | tr -d ' '
+}
+
+# enabled | disabled | unsupported (BIOS boot or firmware without Secure Boot)
+hw_secureboot_state() {
+    case "$(_efivar_byte SecureBoot)" in
+        1) echo enabled ;;
+        0) echo disabled ;;
+        *) echo unsupported ;;
+    esac
+}
+
+# yes | no | unknown. Setup mode means no Platform Key is enrolled, which is the only
+# state in which our own keys can be enrolled.
+hw_setup_mode() {
+    case "$(_efivar_byte SetupMode)" in
+        1) echo yes ;;
+        0) echo no ;;
+        *) echo unknown ;;
+    esac
+}
+
+# Prints the partitions of a disk (or of every disk when none is given) that look like
+# Windows: NTFS or BitLocker volumes, or an EFI system partition holding EFI/Microsoft.
+hw_windows_parts() {
+    local disk="${1:-}" path fstype ptype tmp
+    while read -r path fstype ptype; do
+        case "$fstype" in
+            ntfs|BitLocker) echo "$path"; continue ;;
+        esac
+        if [ "${ptype,,}" = c12a7328-f81f-11d2-ba4b-00a0c93ec93b ] && [ "$fstype" = vfat ]; then
+            tmp="$(mktemp -d)"
+            if mount -o ro "$path" "$tmp" 2>/dev/null; then
+                [ -d "$tmp/EFI/Microsoft" ] && echo "$path"
+                umount "$tmp" 2>/dev/null
+            fi
+            rmdir "$tmp" 2>/dev/null
+        fi
+    done < <(lsblk -rnpo PATH,FSTYPE,PARTTYPE ${disk:+"$disk"} 2>/dev/null)
+}
+
+hw_has_windows() { [ -n "$(hw_windows_parts "$@")" ]; }
+
 # ---------- disks ----------
 
 hw_disk_kind() {
@@ -186,6 +239,10 @@ hw_disk_report() {
     case "$fstypes" in
         *ntfs*|*BitLocker*) echo "  !! contains NTFS/BitLocker — probably a Windows install" ;;
     esac
+    if hw_has_windows "$disk"; then
+        echo "  !! WINDOWS found on this disk — it will be erased, along with everything in it."
+        echo "     If its drive is BitLocker-encrypted, the data is unrecoverable once this runs."
+    fi
     case "$fstypes" in
         *ext4*|*btrfs*|*xfs*|*f2fs*|*crypto_LUKS*) echo "  !! contains an existing Linux install or data" ;;
     esac
@@ -256,6 +313,9 @@ hw_summary() {
     echo "===== Hardware ====="
     echo "Machine:      $(hw_machine_kind)"
     echo "Firmware:     $(hw_firmware | tr '[:lower:]' '[:upper:]')"
+    if [ "$(hw_firmware)" = uefi ]; then
+        echo "Secure Boot:  $(hw_secureboot_state) (setup mode: $(hw_setup_mode))"
+    fi
     echo "CPU:          $(hw_cpu_model)"
     printf 'RAM:          %s MB\n' "$ram_mb"
     echo "GPU:          $(hw_gpu_label)"

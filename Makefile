@@ -15,8 +15,8 @@ boot.sh: boot.sh.in sushi.c
 boot: boot.sh
 
 check: sushi boot.sh
-	shellcheck -x packages/build.sh packages/check-deps.sh packages/sushi-release/sushi-brand iso/build.sh install.sh boot.sh.in lib/common.sh lib/hw.sh tests/hw-test.sh bin/sushi */provision.sh
-	@for f in iso/build.sh install.sh boot.sh lib/common.sh lib/hw.sh bin/sushi */provision.sh; do bash -n $$f || exit 1; done
+	shellcheck -x packages/build.sh packages/check-deps.sh packages/sushi-release/sushi-brand iso/build.sh install.sh boot.sh.in lib/common.sh lib/hw.sh lib/secureboot.sh tests/hw-test.sh bin/sushi */provision.sh
+	@for f in iso/build.sh install.sh boot.sh lib/common.sh lib/hw.sh lib/secureboot.sh bin/sushi */provision.sh; do bash -n $$f || exit 1; done
 	packages/check-deps.sh
 	tests/hw-test.sh
 	@for f in packages/*/PKGBUILD; do bash -n $$f || exit 1; done

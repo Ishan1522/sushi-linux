@@ -47,6 +47,7 @@ package() {
     # provisioning scripts + package lists, used by `sushi apply <role>`
     install -Dm644 "$SUSHI_SRC/lib/common.sh" "$share/lib/common.sh"
     install -Dm644 "$SUSHI_SRC/lib/hw.sh" "$share/lib/hw.sh"
+    install -Dm644 "$SUSHI_SRC/lib/secureboot.sh" "$share/lib/secureboot.sh"
     local role
     for role in base desktop hyprland lite server; do
         install -Dm755 "$SUSHI_SRC/$role/provision.sh" "$share/$role/provision.sh"

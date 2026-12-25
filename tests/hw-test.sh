@@ -62,6 +62,28 @@ expect light "virtual GPU" "$(hw_perf_tier)"
 hw_gpu_best() { echo "old 8086 0126"; }
 expect light "old GPU" "$(hw_perf_tier)"
 
+echo "Secure Boot detection:"
+T="$(mktemp -d)"; export SUSHI_EFIVARS="$T"
+G=8be4df61-93ca-11d2-aa0d-00e098032b8c
+expect unsupported "no efivars" "$(hw_secureboot_state)"
+expect unknown     "no efivars (setup mode)" "$(hw_setup_mode)"
+printf '\x06\x00\x00\x00\x01' > "$T/SecureBoot-$G"; printf '\x06\x00\x00\x00\x00' > "$T/SetupMode-$G"
+expect enabled "SecureBoot=1" "$(hw_secureboot_state)"
+expect no      "SetupMode=0"  "$(hw_setup_mode)"
+printf '\x06\x00\x00\x00\x00' > "$T/SecureBoot-$G"; printf '\x06\x00\x00\x00\x01' > "$T/SetupMode-$G"
+expect disabled "SecureBoot=0" "$(hw_secureboot_state)"
+expect yes      "SetupMode=1"  "$(hw_setup_mode)"
+rm -rf "$T"; unset SUSHI_EFIVARS
+
+echo "Windows detection:"
+lsblk() { printf '/dev/sda1 vfat c12a7328-f81f-11d2-ba4b-00a0c93ec93b\n/dev/sda2 ntfs ebd0a0a2-b9e5-4433-87c0-68b6b72699c7\n/dev/sdb1 ext4 0fc63daf-8483-4772-8e79-3d69d8477de4\n'; }
+expect "yes" "NTFS partition counts as Windows" "$(hw_has_windows && echo yes || echo no)"
+lsblk() { printf '/dev/sdb1 ext4 0fc63daf-8483-4772-8e79-3d69d8477de4\n'; }
+expect "no" "a Linux-only disk is not Windows" "$(hw_has_windows && echo yes || echo no)"
+lsblk() { printf '/dev/sda2 BitLocker ebd0a0a2-b9e5-4433-87c0-68b6b72699c7\n'; }
+expect "yes" "BitLocker volume counts as Windows" "$(hw_has_windows && echo yes || echo no)"
+unset -f lsblk
+
 echo "Smoke test (live detection on this machine):"
 unset -f hw_ram_mb hw_gpu_best
 source lib/hw.sh

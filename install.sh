@@ -10,6 +10,8 @@
 #   SUSHI_PASSWORD=...   SUSHI_YES=1   (skip the "type the disk path" confirmation)
 #   SUSHI_WIFI_SSID=...  SUSHI_WIFI_PASS=...   join this Wi-Fi network now (if offline) and
 #                        keep it saved on the installed system
+#   SUSHI_SECUREBOOT=1|0 sign the bootloader and kernel with your own Secure Boot keys (UEFI only;
+#                        asked when unset, defaulting to yes if Windows is found on this machine)
 #   SUSHI_SPLASH=0       skip the Sushi boot splash (Plymouth) on the desktop role
 #   SUSHI_FS=btrfs|ext4  root filesystem (default btrfs: snapshots + rollback)
 #   SUSHI_REPO_URL=...   pacman repo to install the sushi-* packages from
@@ -20,6 +22,8 @@ set -euo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/hw.sh
 source "$REPO_DIR/lib/hw.sh"
+# shellcheck source=lib/secureboot.sh
+source "$REPO_DIR/lib/secureboot.sh"
 
 DISK="${SUSHI_DISK:-}"
 TARGET_HOSTNAME="${SUSHI_HOSTNAME:-}"
@@ -28,6 +32,8 @@ USER_NAME="${SUSHI_USER:-}"
 ROLE="${SUSHI_ROLE:-}"
 PACKAGED=0
 FS="${SUSHI_FS:-}"
+SECUREBOOT="${SUSHI_SECUREBOOT:-}"
+SB_ENROLLED=0
 WIFI_SSID="${SUSHI_WIFI_SSID:-}"
 WIFI_PASS="${SUSHI_WIFI_PASS:-}"
 USER_PASSWORD="${SUSHI_PASSWORD:-}"
@@ -174,6 +180,32 @@ get_password() {
     [ "$USER_PASSWORD" = "$confirm" ] || die "passwords did not match"
 }
 
+# Secure Boot is opt-in. Windows machines normally ship with it on, so default to yes there.
+ask_secureboot() {
+    if [ "$FIRMWARE" != uefi ]; then SECUREBOOT=0; return 0; fi
+    local def=n reply others
+    if [ -z "$SECUREBOOT" ]; then
+        if hw_has_windows; then
+            def=y
+            echo "Windows was found on this machine, so Secure Boot is probably enabled in its firmware."
+        fi
+        echo "Secure Boot: Sushi can sign its bootloader and kernel with keys generated on this machine,"
+        echo "so the PC keeps booting with Secure Boot on. (This live USB itself is unsigned, so Secure"
+        echo "Boot must be off while installing; the keys are enrolled afterwards.)"
+        read -rp "Set up Secure Boot? (y/n) [$def]: " reply
+        reply="${reply:-$def}"
+        case "${reply,,}" in y|yes|1) SECUREBOOT=1 ;; *) SECUREBOOT=0 ;; esac
+    fi
+    [ "$SECUREBOOT" = 1 ] || return 0
+    # Windows on another disk will ask for its BitLocker recovery key when the keys change.
+    others="$(hw_windows_parts | grep -v "^$DISK" || true)"
+    if [ -n "$others" ]; then
+        echo "  note: Windows is also on another disk ($(echo "$others" | head -n1))."
+        echo "        Changing Secure Boot keys can make it ask for its BitLocker recovery key."
+        echo "        Have that key ready before you enrol the keys."
+    fi
+}
+
 gather_config() {
     pick_disk
     ask TARGET_HOSTNAME "Hostname" "sushi"
@@ -187,6 +219,7 @@ gather_config() {
         echo "        continuing with '$ROLE' — switch later with: sushi apply lite"
     fi
     [ -f "$REPO_DIR/$ROLE/provision.sh" ] || die "unknown role '$ROLE'"
+    ask_secureboot
     [[ "$USER_NAME" =~ ^[a-z_][a-z0-9_-]*$ ]] || die "invalid username '$USER_NAME'"
     [ -f "/usr/share/zoneinfo/$TIMEZONE" ] || die "unknown timezone '$TIMEZONE'"
     ask_wifi_for_target
@@ -333,6 +366,41 @@ provision() {
     fi
 }
 
+# Secure Boot, part 1: keys and a signed kernel. Runs before the first snapshot so the keys
+# are part of every restore point. If anything fails the install carries on without it.
+setup_secureboot_keys() {
+    [ "$SECUREBOOT" = 1 ] || return 0
+    step "Secure Boot: creating signing keys (sbctl)"
+    if ! arch-chroot /mnt bash -s <<'SB_EOF'
+set -euo pipefail
+pacman -S --needed --noconfirm sbctl
+sbctl --disable-landlock create-keys
+sbctl --disable-landlock sign -s /boot/vmlinuz-linux
+SB_EOF
+    then
+        warn "Secure Boot setup failed; continuing without it (set it up later with: sushi secureboot)"
+        SECUREBOOT=0
+    fi
+}
+
+# Secure Boot, part 2 (after GRUB is installed): sign it, and enrol the keys if the firmware
+# is in setup mode. Without that, the user has to put the firmware in setup mode first.
+setup_secureboot_sign() {
+    [ "$SECUREBOOT" = 1 ] || return 0
+    step "Secure Boot: signing the bootloader"
+    local f
+    for f in /efi/EFI/BOOT/BOOTX64.EFI /efi/EFI/Sushi/grubx64.efi; do
+        [ -f "/mnt$f" ] || continue
+        arch-chroot /mnt sbctl --disable-landlock sign -s "$f" || { warn "could not sign $f"; SECUREBOOT=0; }
+    done
+    [ "$SECUREBOOT" = 1 ] || return 0
+    if [ "$(hw_setup_mode)" = yes ]; then
+        step "Secure Boot: firmware is in setup mode, enrolling the keys (with Microsoft's, so option ROMs keep working)"
+        if arch-chroot /mnt sbctl --disable-landlock enroll-keys --microsoft; then SB_ENROLLED=1
+        else warn "could not enrol the keys; do it later with: sudo sushi secureboot enroll"; fi
+    fi
+}
+
 # Btrfs only: snapshots before/after every pacman transaction (snap-pac), snapshots in
 # the GRUB menu (grub-btrfs), and an initramfs hook so a snapshot can be booted.
 setup_snapshots() {
@@ -405,11 +473,14 @@ SPLASH_EOF
 install_bootloader() {
     step "installing GRUB ($FIRMWARE)"
     if [ "$FIRMWARE" = uefi ]; then
+        local sb=()
+        [ "$SECUREBOOT" = 1 ] && sb=(--modules="$GRUB_SB_MODULES" --disable-shim-lock)
         arch-chroot /mnt grub-install --target=x86_64-efi --efi-directory=/efi \
-            --bootloader-id=Sushi --removable
+            --bootloader-id=Sushi --removable "${sb[@]}"
         # also register a named NVRAM entry; harmless if the firmware won't take it
         arch-chroot /mnt grub-install --target=x86_64-efi --efi-directory=/efi \
-            --bootloader-id=Sushi || echo "  (NVRAM entry skipped; the removable fallback will boot)"
+            --bootloader-id=Sushi "${sb[@]}" || echo "  (NVRAM entry skipped; the removable fallback will boot)"
+        setup_secureboot_sign
     else
         arch-chroot /mnt grub-install --target=i386-pc "$DISK"
     fi
@@ -422,6 +493,19 @@ cleanup() {
     echo ""
     echo "✓ Sushi Linux installed — remove the install medium and reboot."
     echo "  log in as '$USER_NAME'; try 'sushi info'"
+    if [ "$SECUREBOOT" = 1 ]; then
+        echo ""
+        if [ "$SB_ENROLLED" = 1 ]; then
+            echo "  Secure Boot: your keys are enrolled. Reboot into the firmware setup and turn Secure Boot ON."
+        else
+            echo "  Secure Boot: the bootloader and kernel are signed, but your keys are not enrolled yet,"
+            echo "  because the firmware is not in setup mode. To finish:"
+            echo "    1. Reboot into the firmware setup and clear the Secure Boot keys"
+            echo "       (often called 'Reset to Setup Mode', 'Erase all keys' or 'Delete PK'). Leave Secure Boot off."
+            echo "    2. Boot Sushi and run:  sudo sushi secureboot enroll"
+            echo "    3. Reboot into the firmware setup and turn Secure Boot ON."
+        fi
+    fi
 }
 
 main() {
@@ -435,6 +519,7 @@ main() {
     configure_system
     save_wifi
     provision
+    setup_secureboot_keys
     setup_snapshots
     setup_splash
     install_bootloader

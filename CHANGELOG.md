@@ -32,6 +32,13 @@ tracks what has been built, and the bugs found by actually installing it.
   password, and saves the connection on the installed system so it joins on first boot.
 - **Live ISO**: `iso/docker-build.sh` builds `sushi-linux-<date>-x86_64.iso` in an Arch container (in RAM, any
   host with Docker). It boots to a Sushi menu, shows the maki roll, and offers to start the installer.
+- **Secure Boot (opt-in, UEFI)**: the installer detects Windows (NTFS/BitLocker volumes, or an EFI
+  partition with `EFI/Microsoft`) and the firmware's Secure Boot and setup-mode state, warns clearly
+  before erasing a Windows disk, and offers to sign GRUB (built with every module embedded) and the
+  kernel with keys made on the machine (sbctl). Keys are enrolled with Microsoft's, immediately if the
+  firmware is in setup mode, otherwise with `sushi secureboot enroll` after clearing the firmware keys.
+  `sushi secureboot status|setup|enroll|sign` also works on existing installs. The initramfs and
+  `grub.cfg` are not signed, so this protects the boot binaries, not a determined local attacker.
 - **Sushi Neon theme** (default for the desktop role): rainy sushi-bar wallpaper, pink/cyan colour scheme,
   Plasma look-and-feel with a left panel, Konsole profile, a matching SDDM login screen and a Plymouth
   boot splash. The old green look stays available: `sushi theme classic|neon [--layout]`.
@@ -82,6 +89,7 @@ tracks what has been built, and the bugs found by actually installing it.
 | `desktop` role (KDE Plasma) on a VirGL display | works: Sushi SDDM theme, themed taskbar, wallpaper picker, Firefox, VS Code, Discover, power menu |
 | `lite` (XFCE) role | not yet tested |
 | Live ISO + install on real hardware (Dell all-in-one, 10th-gen i5, UEFI, 32 GB) | works: boots, installs the Plasma desktop role, Sushi login screen and desktop run |
+| Secure Boot (sbctl) | module list builds a GRUB image and sbctl signs it in a container; detection is unit-tested; no real boot with Secure Boot on yet |
 | Sushi Neon login + boot splash | splash script rendered in real Plymouth on a virtual screen; login theme only with fake SDDM data; the installer hook path and a real boot are not yet tested |
 | Btrfs + snapshots install path | package install, snapper config, initramfs and services checked in a container; the real install and a rollback are not yet tested |
 | Packaged install path | not yet tested (needs an Arch host) |
