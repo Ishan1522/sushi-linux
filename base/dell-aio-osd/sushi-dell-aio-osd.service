@@ -1,0 +1,11 @@
+[Unit]
+Description=Enable the Dell all-in-one input switch button (HDMI-in)
+ConditionPathExistsGlob=/sys/bus/wmi/devices/2D703EE8-36AC-4F88-BDB5-7556CE6B2946-*
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/sushi/sushi-dell-aio-osd
+
+[Install]
+WantedBy=multi-user.target

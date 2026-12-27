@@ -283,6 +283,15 @@ hw_extra_packages() {
     if hw_has_wifi; then echo wpa_supplicant; fi
 }
 
+# Dell Inspiron 7790 all-in-one: its HDMI-in side button needs a start-up message from the OS
+# (see base/dell-aio-osd/sushi-dell-aio-osd). Only this model is verified.
+hw_dell_aio_osd() {
+    local dmi="${SUSHI_DMI:-/sys/class/dmi/id}" wmi="${SUSHI_WMI_DEVICES:-/sys/bus/wmi/devices}"
+    [ "$(cat "$dmi/sys_vendor" 2>/dev/null)" = "Dell Inc." ] || return 1
+    [ "$(cat "$dmi/product_name" 2>/dev/null)" = "Inspiron 7790 AIO" ] || return 1
+    compgen -G "$wmi/2D703EE8-36AC-4F88-BDB5-7556CE6B2946-*" >/dev/null
+}
+
 # Services to enable for the packages above, one per line.
 hw_extra_services() {
     case "$(hw_virt)" in

@@ -68,6 +68,8 @@ package() {
     install -Dm644 "$SUSHI_SRC/assets/wallpapers/sushi.png" "$theme/background.png"
     install -Dm644 /dev/stdin "$pkgdir/usr/lib/sddm/sddm.conf.d/20-sushi-theme.conf" <<< $'[Theme]\nCurrent=sushi\nCursorTheme=Adwaita'
 
+    install -Dm755 "$SUSHI_SRC/base/dell-aio-osd/sushi-dell-aio-osd" "$pkgdir/usr/lib/sushi/sushi-dell-aio-osd"
+    install -Dm644 "$SUSHI_SRC/base/dell-aio-osd/sushi-dell-aio-osd.service" "$pkgdir/usr/lib/systemd/system/sushi-dell-aio-osd.service"
     install -Dm644 "$SUSHI_SRC/base/etc/zram-generator.conf" "$pkgdir/etc/systemd/zram-generator.conf"
     # new users get the Sushi zsh config
     install -Dm644 "$SUSHI_SRC/base/dotfiles/zsh/.zshrc" "$pkgdir/etc/skel/.zshrc"

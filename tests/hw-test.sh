@@ -84,6 +84,17 @@ lsblk() { printf '/dev/sda2 BitLocker ebd0a0a2-b9e5-4433-87c0-68b6b72699c7\n'; }
 expect "yes" "BitLocker volume counts as Windows" "$(hw_has_windows && echo yes || echo no)"
 unset -f lsblk
 
+echo "Dell AIO detection:"
+T="$(mktemp -d)"; mkdir -p "$T/dmi" "$T/wmi"
+export SUSHI_DMI="$T/dmi" SUSHI_WMI_DEVICES="$T/wmi"
+echo "Dell Inc." > "$T/dmi/sys_vendor"; echo "Inspiron 7790 AIO" > "$T/dmi/product_name"
+expect no  "no WMI OSD device" "$(hw_dell_aio_osd && echo yes || echo no)"
+touch "$T/wmi/2D703EE8-36AC-4F88-BDB5-7556CE6B2946-3"
+expect yes "7790 AIO with the OSD WMI device" "$(hw_dell_aio_osd && echo yes || echo no)"
+echo "Inspiron 5400 AIO" > "$T/dmi/product_name"
+expect no  "another model is left alone" "$(hw_dell_aio_osd && echo yes || echo no)"
+rm -rf "$T"; unset SUSHI_DMI SUSHI_WMI_DEVICES
+
 echo "Smoke test (live detection on this machine):"
 unset -f hw_ram_mb hw_gpu_best
 source lib/hw.sh

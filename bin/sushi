@@ -73,6 +73,12 @@ cmd_doctor() {
         echo "  - root is not Btrfs: no snapshots or rollback (choose btrfs when installing)"
     fi
 
+    # Dell all-in-one input button
+    if hw_dell_aio_osd; then
+        if systemctl is-enabled sushi-dell-aio-osd >/dev/null 2>&1; then ok "Dell AIO input-switch button enabled"
+        else bad "Dell all-in-one: the HDMI-in button needs the start-up message — run: sushi self-update"; fi
+    fi
+
     # secure boot
     if [ "$(hw_firmware)" = uefi ]; then
         local sb; sb="$(hw_secureboot_state)"

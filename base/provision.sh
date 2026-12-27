@@ -25,6 +25,14 @@ install_hardware_extras() {
     if [ "${#svcs[@]}" -gt 0 ]; then
         svc_enable "${svcs[@]}"
     fi
+    if hw_dell_aio_osd; then
+        log "Dell all-in-one: enabling the HDMI-in input switch button"
+        if ! packaged; then
+            install -Dm755 "$BASE/dell-aio-osd/sushi-dell-aio-osd" /usr/lib/sushi/sushi-dell-aio-osd
+            install -Dm644 "$BASE/dell-aio-osd/sushi-dell-aio-osd.service" /usr/lib/systemd/system/sushi-dell-aio-osd.service
+        fi
+        svc_enable sushi-dell-aio-osd
+    fi
 }
 
 enable_services() {

@@ -32,6 +32,11 @@ tracks what has been built, and the bugs found by actually installing it.
   password, and saves the connection on the installed system so it joins on first boot.
 - **Live ISO**: `iso/docker-build.sh` builds `sushi-linux-<date>-x86_64.iso` in an Arch container (in RAM, any
   host with Docker). It boots to a Sushi menu, shows the maki roll, and offers to start the installer.
+- **Dell Inspiron 7790 all-in-one: HDMI-in side button works.** The display board only reports the
+  button once the OS sends the "OSD software started" message (0xE5 to SMI port 0xB2, what Dell's
+  Windows app does via the firmware's WMBC method). A small boot service sends it; the base role
+  enables it on that model only (`sushi doctor` checks it). Other Dell AIOs may behave the same but
+  are not verified. Not yet tested across suspend/resume.
 - **Secure Boot (opt-in, UEFI)**: the installer detects Windows (NTFS/BitLocker volumes, or an EFI
   partition with `EFI/Microsoft`) and the firmware's Secure Boot and setup-mode state, warns clearly
   before erasing a Windows disk, and offers to sign GRUB (built with every module embedded) and the

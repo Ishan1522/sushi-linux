@@ -1,0 +1,12 @@
+#!/bin/sh
+# Dell Inspiron 7790 all-in-one: switch on the side button (PC <-> HDMI-in).
+#
+# The display board stays silent until the OS says "the OSD software is running". Dell's Windows
+# app does that at startup by calling the firmware's WMBC method, which writes 0xE5 to the SMI
+# command port 0xB2 (read from this machine's DSDT, \_GPE.AMW0.WMBC, argument 1). Without it the
+# button never reaches the firmware, so nothing happens. This sends the same byte at boot.
+set -eu
+[ "$(cat /sys/class/dmi/id/product_name 2>/dev/null)" = "Inspiron 7790 AIO" ] || exit 0
+[ -w /dev/port ] || { echo "sushi-dell-aio-osd: /dev/port is not available" >&2; exit 1; }
+# 0xE5 is octal 345 (dash's printf has no \x); /dev/port offset 178 is I/O port 0xB2
+printf '\345' | dd of=/dev/port bs=1 seek=178 count=1 status=none
